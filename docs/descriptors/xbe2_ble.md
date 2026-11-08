@@ -38,7 +38,7 @@ Bluetooth and rewrites the 38 bytes at offset 211. It closes the Consumer
 Control collection early and replaces the combined paddle nibble (Assign
 Selection, `0x0C0081`) with four single-bit buttons `0x15..0x18` in a new
 Gamepad collection. The length stays at 464 bytes, the crc16 changes to
-`0xabaf`. The kernel probes the device again with this descriptor.
+`0xabaf`. The kernel may probe the device again with this descriptor.
 
 xpadneo applies the same rewrite in its report fixup if it sees the original
 bytes, so both cases end up with the same layout. Applying that rewrite to the

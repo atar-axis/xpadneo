@@ -28,6 +28,9 @@ This subtree owns HID descriptor dumps and descriptor-derived reference notes.
   descriptors normally log checksum, MAC parameters, size, and IDs; unknown or
   requested descriptors can be dumped through dmesg, including by enabling the
   descriptor debug module parameter when needed.
+- xpadneo dumps the descriptor after HID-BPF fixups, so an "unpatched" dump
+  only lacks xpadneo's own patches. Check for attached HID-BPF programs before
+  treating a dump as original device data.
 
 
 ## Work Guidance
