@@ -215,7 +215,8 @@ extern void xpadneo_synthetic_remove(struct xpadneo_devdata *, const char *,
 				     struct xpadneo_subdevice *);
 
 /* xpadneo descriptor debug helpers */
-extern void xpadneo_debug_hid_report(const struct hid_device *, const void *, const size_t);
+extern void xpadneo_debug_hid_report(const struct hid_device *, enum hid_report_type,
+				     const void *, const size_t);
 extern void xpadneo_debug_descriptor(const struct xpadneo_devdata *, const __u8 *, unsigned int);
 
 /* xpadneo core device functions */
