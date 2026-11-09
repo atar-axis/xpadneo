@@ -18,6 +18,112 @@
 /* XBE2 controllers support four profiles */
 #define XPADNEO_XBE2_PROFILES_MAX 4
 
+/*
+ * Controllers in Linux mode send a sparse button bitmap in report 0x01.
+ * Each layout lists the source bit of every button, indexed by the
+ * consecutive button position that xpadneo exposes.
+ */
+#define LINUX_BUTTONS_OFFSET	14
+#define LINUX_BUTTONS_MAX_LEN	4
+
+struct linux_button {
+	u8 byte;
+	u8 bit;
+};
+
+struct linux_button_layout {
+	const struct linux_button *buttons;
+	u8 count;
+	u8 report_size;
+};
+
+/* without a Share button, Back is sent in the bit that otherwise carries Share */
+static const struct linux_button linux_buttons[] = {
+	{ 14, 0 }, { 14, 1 },	/* A, B */
+	{ 14, 3 }, { 14, 4 },	/* X, Y */
+	{ 14, 6 }, { 14, 7 },	/* LB, RB */
+	{ 16, 0 }, { 15, 3 },	/* Back, Menu */
+	{ 15, 5 }, { 15, 6 },	/* LS, RS */
+	{ 15, 4 },		/* Xbox */
+};
+
+static const struct linux_button linux_buttons_share[] = {
+	{ 14, 0 }, { 14, 1 },	/* A, B */
+	{ 14, 3 }, { 14, 4 },	/* X, Y */
+	{ 14, 6 }, { 14, 7 },	/* LB, RB */
+	{ 15, 2 }, { 15, 3 },	/* Back, Menu */
+	{ 15, 5 }, { 15, 6 },	/* LS, RS */
+	{ 15, 4 },		/* Xbox */
+	{ 16, 0 },		/* Share */
+};
+
+#ifdef static_assert
+static_assert(ARRAY_SIZE(linux_buttons) <= 16);
+static_assert(ARRAY_SIZE(linux_buttons_share) <= 16);
+#endif
+
+static const struct linux_button_layout linux_layout = {
+	.buttons = linux_buttons,
+	.count = ARRAY_SIZE(linux_buttons),
+	.report_size = 17,
+};
+
+static const struct linux_button_layout linux_layout_share = {
+	.buttons = linux_buttons_share,
+	.count = ARRAY_SIZE(linux_buttons_share),
+	.report_size = 17,
+};
+
+/*
+ * Repack the sparse button bitmap into the consecutive buttons declared by
+ * the patched descriptor. Bits that the layout does not describe have no
+ * place in that descriptor and are dropped, but logged once, so unknown
+ * buttons of new controllers get noticed. A broken layout is a driver bug,
+ * a report shorter than the layout is logged once, and both leave the
+ * report unchanged.
+ */
+static void remap_linux_buttons(struct hid_device *hdev, u8 *data, int reportsize,
+				const struct linux_button_layout *layout)
+{
+	u8 used[LINUX_BUTTONS_MAX_LEN] = { 0 };
+	unsigned int len, i;
+	u16 bits = 0;
+
+	if (WARN_ON_ONCE(layout->count > 16 ||
+			 layout->report_size < LINUX_BUTTONS_OFFSET + 2 ||
+			 layout->report_size > LINUX_BUTTONS_OFFSET + LINUX_BUTTONS_MAX_LEN))
+		return;
+	if (reportsize < layout->report_size) {
+		hid_notice_once(hdev,
+				"Linux button report too short (%d < %u bytes), buttons not remapped\n",
+				reportsize, layout->report_size);
+		return;
+	}
+
+	len = layout->report_size - LINUX_BUTTONS_OFFSET;
+	for (i = 0; i < layout->count; i++) {
+		const struct linux_button *b = &layout->buttons[i];
+
+		if (WARN_ON_ONCE(b->byte < LINUX_BUTTONS_OFFSET ||
+				 b->byte >= layout->report_size || b->bit > 7))
+			return;
+		used[b->byte - LINUX_BUTTONS_OFFSET] |= BIT(b->bit);
+		if (data[b->byte] & BIT(b->bit))
+			bits |= BIT(i);
+	}
+
+	for (i = 0; i < len; i++)
+		if (data[LINUX_BUTTONS_OFFSET + i] & ~used[i])
+			hid_notice_once(hdev,
+					"dropping unknown bits 0x%02x in byte %u of the Linux button report\n",
+					data[LINUX_BUTTONS_OFFSET + i] & ~used[i],
+					LINUX_BUTTONS_OFFSET + i);
+
+	memset(&data[LINUX_BUTTONS_OFFSET], 0, len);
+	data[LINUX_BUTTONS_OFFSET + 0] = (u8)(bits & 0xFF);
+	data[LINUX_BUTTONS_OFFSET + 1] = (u8)(bits >> 8);
+}
+
 static bool param_gamepad_compliance = 1;
 module_param_named(gamepad_compliance, param_gamepad_compliance, bool, 0444);
 MODULE_PARM_DESC(gamepad_compliance,
@@ -106,25 +212,11 @@ int xpadneo_events_raw_event(struct hid_device *hdev, struct hid_report *report,
 	}
 
 	/* correct button mapping of Xbox controllers in Linux mode */
-	if ((xdata->quirks & XPADNEO_QUIRK_LINUX_BUTTONS) && report->id == 1 && reportsize >= 17) {
-		u16 bits = 0;
+	if ((xdata->quirks & XPADNEO_QUIRK_LINUX_BUTTONS) && report->id == 1) {
+		const struct linux_button_layout *layout =
+			xdata->capabilities.share_button ? &linux_layout_share : &linux_layout;
 
-		bits |= (data[14] & (BIT(0) | BIT(1))) >> 0;	/* A, B */
-		bits |= (data[14] & (BIT(3) | BIT(4))) >> 1;	/* X, Y */
-		bits |= (data[14] & (BIT(6) | BIT(7))) >> 2;	/* LB, RB */
-		if (xdata->capabilities.share_button)
-			bits |= (data[15] & BIT(2)) << 4;	/* Back */
-		else
-			bits |= (data[16] & BIT(0)) << 6;	/* Back */
-		bits |= (data[15] & BIT(3)) << 4;	/* Menu */
-		bits |= (data[15] & BIT(5)) << 3;	/* LS */
-		bits |= (data[15] & BIT(6)) << 3;	/* RS */
-		bits |= (data[15] & BIT(4)) << 6;	/* Xbox */
-		if (xdata->capabilities.share_button)
-			bits |= (data[16] & BIT(0)) << 11;	/* Share */
-		data[14] = (u8)((bits >> 0) & 0xFF);
-		data[15] = (u8)((bits >> 8) & 0xFF);
-		data[16] = 0;
+		remap_linux_buttons(hdev, data, reportsize, layout);
 	}
 
 	/* swap button A with B and X with Y for Nintendo style controllers */
