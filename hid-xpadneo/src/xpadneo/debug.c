@@ -76,7 +76,19 @@ static int parse_oui(const char *uniq, u8 *b0, u8 *b1, u8 *b2)
 	return 0;
 }
 
-void xpadneo_debug_hid_report(const struct hid_device *hdev, const void *buf, const size_t len)
+/*
+ * xpadneo_debug_hid_report - log a HID report if debug_hid is enabled
+ * @hdev: HID device the report belongs to
+ * @type: HID_INPUT_REPORT for received, HID_OUTPUT_REPORT for sent reports
+ * @buf:  report data, starting with the report ID
+ * @len:  length of the report in bytes
+ *
+ * Known output reports are decoded, everything else is hex-dumped. Input
+ * and output reports share report IDs, so the direction decides how a
+ * report ID is interpreted.
+ */
+void xpadneo_debug_hid_report(const struct hid_device *hdev, enum hid_report_type type,
+			      const void *buf, const size_t len)
 {
 	u8 report_id;
 
@@ -89,6 +101,11 @@ void xpadneo_debug_hid_report(const struct hid_device *hdev, const void *buf, co
 	}
 
 	report_id = ((const u8 *)buf)[0];
+	if (type != HID_OUTPUT_REPORT) {
+		hid_info(hdev, "HID debug: unhandled report 0x%02x\n", report_id);
+		goto dump;
+	}
+
 	switch (report_id) {
 	case 0x03:
 		if (unlikely(len != sizeof(struct xpadneo_rumble_report))) {
@@ -116,6 +133,7 @@ void xpadneo_debug_hid_report(const struct hid_device *hdev, const void *buf, co
 		hid_info(hdev, "HID debug: unhandled cmd 0x%02x\n", report_id);
 	}
 
+dump:
 	print_hex_dump(KERN_INFO, "xpadneo hid-report: ", DUMP_PREFIX_OFFSET, 32, 1, buf, len,
 		       false);
 }
