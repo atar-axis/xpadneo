@@ -10,6 +10,7 @@
 #include <linux/atomic.h>
 #include <linux/delay.h>
 #include <linux/module.h>
+#include <linux/slab.h>
 #include <linux/smp.h>
 
 #include "xpadneo.h"
@@ -226,14 +227,19 @@ static int rumble_playback(struct input_dev *dev, int effect_id, int value)
 	return 0;
 }
 
+/*
+ * Send one test pattern. The quirks below modify the report in place, so the
+ * caller must refill it before each test. It must not point to the stack,
+ * because transports like usbhid map the output buffer for DMA.
+ */
 static void rumble_test(char *which, const struct xpadneo_devdata *xdata,
-			struct xpadneo_rumble_report pck)
+			struct xpadneo_rumble_report *pck)
 {
-	enum xpadneo_rumble_motors enabled = pck.data.enable;
+	enum xpadneo_rumble_motors enabled = pck->data.enable;
 
 	hid_info(xdata->hdev, "testing %s: sustain %dms release %dms loop %d wait 30ms\n", which,
-		 pck.data.pulse_sustain_10ms * 10, pck.data.pulse_release_10ms * 10,
-		 pck.data.loop_count);
+		 pck->data.pulse_sustain_10ms * 10, pck->data.pulse_release_10ms * 10,
+		 pck->data.loop_count);
 
 	/*
 	 * XPADNEO_QUIRK_NO_MOTOR_MASK:
@@ -241,15 +247,15 @@ static void rumble_test(char *which, const struct xpadneo_devdata *xdata,
 	 * the magnitude to 0 instead.
 	 */
 	if (xdata->quirks & XPADNEO_QUIRK_NO_MOTOR_MASK) {
-		pck.data.enable = XBOX_RUMBLE_ALL;
+		pck->data.enable = XBOX_RUMBLE_ALL;
 		if (!(enabled & XBOX_RUMBLE_WEAK))
-			pck.data.magnitude_weak = 0;
+			pck->data.magnitude_weak = 0;
 		if (!(enabled & XBOX_RUMBLE_STRONG))
-			pck.data.magnitude_strong = 0;
+			pck->data.magnitude_strong = 0;
 		if (!(enabled & XBOX_RUMBLE_RIGHT))
-			pck.data.magnitude_right = 0;
+			pck->data.magnitude_right = 0;
 		if (!(enabled & XBOX_RUMBLE_LEFT))
-			pck.data.magnitude_left = 0;
+			pck->data.magnitude_left = 0;
 	}
 
 	/*
@@ -258,7 +264,7 @@ static void rumble_test(char *which, const struct xpadneo_devdata *xdata,
 	 * only if we enabled all before.
 	 */
 	if (xdata->quirks & XPADNEO_QUIRK_NO_TRIGGER_RUMBLE)
-		pck.data.enable &= XBOX_RUMBLE_MAIN;
+		pck->data.enable &= XBOX_RUMBLE_MAIN;
 
 	/*
 	 * XPADNEO_QUIRK_REVERSE_MASK:
@@ -266,7 +272,7 @@ static void rumble_test(char *which, const struct xpadneo_devdata *xdata,
 	 * the bits to reverse it.
 	 */
 	if (xdata->quirks & XPADNEO_QUIRK_REVERSE_MASK)
-		pck.data.enable = SWAP_BITS(SWAP_BITS(pck.data.enable, 1, 2), 0, 3);
+		pck->data.enable = SWAP_BITS(SWAP_BITS(pck->data.enable, 1, 2), 0, 3);
 
 	/*
 	 * XPADNEO_QUIRK_SWAPPED_MASK:
@@ -274,9 +280,9 @@ static void rumble_test(char *which, const struct xpadneo_devdata *xdata,
 	 * the main motors.
 	 */
 	if (xdata->quirks & XPADNEO_QUIRK_SWAPPED_MASK)
-		pck.data.enable = SWAP_BITS(SWAP_BITS(pck.data.enable, 0, 2), 1, 3);
+		pck->data.enable = SWAP_BITS(SWAP_BITS(pck->data.enable, 0, 2), 1, 3);
 
-	xpadneo_device_output_report(xdata->hdev, (u8 *)&pck, sizeof(pck), xdata->uses_hogp
+	xpadneo_device_output_report(xdata->hdev, (u8 *)pck, sizeof(*pck), xdata->uses_hogp
 				     && !param_force_disable_hogp);
 	msleep(300);
 
@@ -287,14 +293,14 @@ static void rumble_test(char *which, const struct xpadneo_devdata *xdata,
 	 */
 	if (xdata->quirks & XPADNEO_QUIRK_NO_PULSE) {
 		if (enabled & XBOX_RUMBLE_WEAK)
-			pck.data.magnitude_weak = 0;
+			pck->data.magnitude_weak = 0;
 		if (enabled & XBOX_RUMBLE_STRONG)
-			pck.data.magnitude_strong = 0;
+			pck->data.magnitude_strong = 0;
 		if (enabled & XBOX_RUMBLE_RIGHT)
-			pck.data.magnitude_right = 0;
+			pck->data.magnitude_right = 0;
 		if (enabled & XBOX_RUMBLE_LEFT)
-			pck.data.magnitude_left = 0;
-		xpadneo_device_output_report(xdata->hdev, (u8 *)&pck, sizeof(pck), xdata->uses_hogp
+			pck->data.magnitude_left = 0;
+		xpadneo_device_output_report(xdata->hdev, (u8 *)pck, sizeof(*pck), xdata->uses_hogp
 					     && !param_force_disable_hogp);
 	}
 	msleep(30);
@@ -303,6 +309,7 @@ static void rumble_test(char *which, const struct xpadneo_devdata *xdata,
 static void rumble_welcome(const struct xpadneo_devdata *xdata)
 {
 	struct xpadneo_rumble_report pck = { };
+	struct xpadneo_rumble_report *buf;
 
 	pck.report_id = XPADNEO_XBOX_RUMBLE_REPORT;
 
@@ -326,16 +333,24 @@ static void rumble_welcome(const struct xpadneo_devdata *xdata)
 		pck.data.loop_count = 2;
 	}
 
-	pck.data.enable = XBOX_RUMBLE_WEAK;
-	rumble_test("weak motor", xdata, pck);
+	buf = kmemdup(&pck, sizeof(pck), GFP_KERNEL);
+	if (!buf)
+		return;
 
-	pck.data.enable = XBOX_RUMBLE_STRONG;
-	rumble_test("strong motor", xdata, pck);
+	buf->data.enable = XBOX_RUMBLE_WEAK;
+	rumble_test("weak motor", xdata, buf);
+
+	*buf = pck;
+	buf->data.enable = XBOX_RUMBLE_STRONG;
+	rumble_test("strong motor", xdata, buf);
 
 	if (!(xdata->quirks & XPADNEO_QUIRK_NO_TRIGGER_RUMBLE)) {
-		pck.data.enable = XBOX_RUMBLE_TRIGGERS;
-		rumble_test("trigger motors", xdata, pck);
+		*buf = pck;
+		buf->data.enable = XBOX_RUMBLE_TRIGGERS;
+		rumble_test("trigger motors", xdata, buf);
 	}
+
+	kfree(buf);
 }
 
 static void rumble_welcome_worker(struct work_struct *work)
