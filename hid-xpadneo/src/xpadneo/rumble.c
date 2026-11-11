@@ -86,7 +86,7 @@ reschedule:
 		if (unlikely(!xpadneo_rumble_streaming_get(xdata)))
 			goto check_pending;
 
-		if (unlikely(xdata->quirks & XPADNEO_QUIRK_NO_TRIGGER_RUMBLE)) {
+		if (unlikely(!xdata->capabilities.trigger_rumble)) {
 			/* do not send these bits if not supported */
 			r->data.enable &= ~XBOX_RUMBLE_TRIGGERS;
 		} else {
@@ -259,11 +259,10 @@ static void rumble_test(char *which, const struct xpadneo_devdata *xdata,
 	}
 
 	/*
-	 * XPADNEO_QUIRK_NO_TRIGGER_RUMBLE:
-	 * The controller does not support trigger rumble, so filter for the main motors
-	 * only if we enabled all before.
+	 * The controller does not support trigger rumble, or it was disabled, so filter for
+	 * the main motors only if we enabled all before.
 	 */
-	if (xdata->quirks & XPADNEO_QUIRK_NO_TRIGGER_RUMBLE)
+	if (!xdata->capabilities.trigger_rumble)
 		pck->data.enable &= XBOX_RUMBLE_MAIN;
 
 	/*
@@ -344,7 +343,7 @@ static void rumble_welcome(const struct xpadneo_devdata *xdata)
 	buf->data.enable = XBOX_RUMBLE_STRONG;
 	rumble_test("strong motor", xdata, buf);
 
-	if (!(xdata->quirks & XPADNEO_QUIRK_NO_TRIGGER_RUMBLE)) {
+	if (xdata->capabilities.trigger_rumble) {
 		*buf = pck;
 		buf->data.enable = XBOX_RUMBLE_TRIGGERS;
 		rumble_test("trigger motors", xdata, buf);
@@ -445,8 +444,13 @@ int xpadneo_rumble_init(struct hid_device *hdev)
 	if (xdata->rumble.output_report_dmabuf == NULL)
 		return -ENOMEM;
 
-	if (param_trigger_rumble_mode == PARAM_TRIGGER_RUMBLE_DISABLE)
-		xdata->quirks |= XPADNEO_QUIRK_NO_TRIGGER_RUMBLE;
+	/*
+	 * Announce only the motors that the controller has and the user wants to use, so a
+	 * disabled trigger rumble mode hides the trigger motors, too.
+	 */
+	xdata->capabilities.trigger_rumble =
+	    !(xdata->quirks & XPADNEO_QUIRK_NO_TRIGGER_RUMBLE) &&
+	    param_trigger_rumble_mode != PARAM_TRIGGER_RUMBLE_DISABLE;
 
 	/* set capabilities */
 	input_set_capability(gamepad, EV_FF, FF_RUMBLE);

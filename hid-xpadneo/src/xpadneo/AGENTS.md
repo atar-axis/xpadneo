@@ -29,6 +29,11 @@ This subtree owns the xpadneo driver implementation.
   paths for known false-positive heuristics.
 - Preserve existing controller behavior unless the change is explicitly scoped
   as a behavior change.
+- Describe what a controller offers in `xdata->capabilities`, named positively
+  per feature. Capabilities are meant to be exported to user space, so code
+  reads capabilities instead of quirk bits, whose meaning may change over time.
+- Resolve each capability once from quirks and module parameters. A feature
+  the user disabled is not announced as a capability.
 
 
 ## Work Guidance

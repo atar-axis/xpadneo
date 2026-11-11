@@ -155,6 +155,7 @@ struct xpadneo_devdata {
 		bool hw_profiles;
 		bool paddles;
 		bool share_button;
+		bool trigger_rumble;
 	} capabilities;
 
 	/* HOGP protocol */
