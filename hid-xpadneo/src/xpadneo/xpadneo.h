@@ -39,6 +39,7 @@
 #define XPADNEO_QUIRK_REVERSE_MASK      128
 #define XPADNEO_QUIRK_SWAPPED_MASK      256
 #define XPADNEO_QUIRK_NO_HEURISTICS     512
+#define XPADNEO_QUIRK_NO_MAIN_RUMBLE    1024
 
 /* reserved quirk bits */
 #define XPADNEO_QUIRK_RESERVED (XPADNEO_QUIRK_RESERVED_8|XPADNEO_QUIRK_RESERVED_64)
@@ -53,6 +54,7 @@
 /* HID device flags stored in hid_device_id.driver_data */
 #define XPADNEO_DEVFLAG_CAP_SHARE_BUTTON BIT(0)
 #define XPADNEO_DEVFLAG_SKIP_HEURISTICS  BIT(1)
+#define XPADNEO_DEVFLAG_NO_RUMBLE        BIT(2)
 
 /* maximum length of report 0x01 for duplicate packet filtering */
 #define XPADNEO_REPORT_0x01_LENGTH (55+1)
@@ -155,6 +157,7 @@ struct xpadneo_devdata {
 		bool hw_profiles;
 		bool paddles;
 		bool share_button;
+		bool main_rumble;
 		bool trigger_rumble;
 	} capabilities;
 

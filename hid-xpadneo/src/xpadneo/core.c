@@ -166,6 +166,10 @@ static int core_probe(struct hid_device *hdev, const struct hid_device_id *id)
 	if (xdata->device_flags & XPADNEO_DEVFLAG_SKIP_HEURISTICS)
 		xdata->quirks |= XPADNEO_QUIRK_NO_HEURISTICS;
 
+	/* the quirks parameter can remove these again if a controller has motors after all */
+	if (xdata->device_flags & XPADNEO_DEVFLAG_NO_RUMBLE)
+		xdata->quirks |= XPADNEO_QUIRK_NO_MAIN_RUMBLE | XPADNEO_QUIRK_NO_TRIGGER_RUMBLE;
+
 	xdata->hdev = hdev;
 	hdev->quirks |= HID_QUIRK_INPUT_PER_APP;
 	hdev->quirks |= HID_QUIRK_NO_INPUT_SYNC;
