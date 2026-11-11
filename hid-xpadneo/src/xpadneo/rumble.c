@@ -95,9 +95,14 @@ reschedule:
 			r->data.magnitude_right = xdata->rumble.data.magnitude_right;
 		}
 
-		/* main motors */
-		r->data.magnitude_strong = xdata->rumble.data.magnitude_strong;
-		r->data.magnitude_weak = xdata->rumble.data.magnitude_weak;
+		if (unlikely(!xdata->capabilities.main_rumble)) {
+			/* do not send these bits if not supported */
+			r->data.enable &= ~XBOX_RUMBLE_MAIN;
+		} else {
+			/* main motors */
+			r->data.magnitude_strong = xdata->rumble.data.magnitude_strong;
+			r->data.magnitude_weak = xdata->rumble.data.magnitude_weak;
+		}
 
 		/* do not reprogram motors that have not changed */
 		if (unlikely(xdata->rumble.shadow.magnitude_strong == r->data.magnitude_strong))
@@ -259,11 +264,13 @@ static void rumble_test(char *which, const struct xpadneo_devdata *xdata,
 	}
 
 	/*
-	 * The controller does not support trigger rumble, or it was disabled, so filter for
-	 * the main motors only if we enabled all before.
+	 * The controller does not support main or trigger rumble, or it was disabled, so
+	 * filter for the remaining motors if we enabled all before.
 	 */
+	if (!xdata->capabilities.main_rumble)
+		pck->data.enable &= ~XBOX_RUMBLE_MAIN;
 	if (!xdata->capabilities.trigger_rumble)
-		pck->data.enable &= XBOX_RUMBLE_MAIN;
+		pck->data.enable &= ~XBOX_RUMBLE_TRIGGERS;
 
 	/*
 	 * XPADNEO_QUIRK_REVERSE_MASK:
@@ -336,12 +343,15 @@ static void rumble_welcome(const struct xpadneo_devdata *xdata)
 	if (!buf)
 		return;
 
-	buf->data.enable = XBOX_RUMBLE_WEAK;
-	rumble_test("weak motor", xdata, buf);
+	if (xdata->capabilities.main_rumble) {
+		*buf = pck;
+		buf->data.enable = XBOX_RUMBLE_WEAK;
+		rumble_test("weak motor", xdata, buf);
 
-	*buf = pck;
-	buf->data.enable = XBOX_RUMBLE_STRONG;
-	rumble_test("strong motor", xdata, buf);
+		*buf = pck;
+		buf->data.enable = XBOX_RUMBLE_STRONG;
+		rumble_test("strong motor", xdata, buf);
+	}
 
 	if (xdata->capabilities.trigger_rumble) {
 		*buf = pck;
@@ -448,6 +458,7 @@ int xpadneo_rumble_init(struct hid_device *hdev)
 	 * Announce only the motors that the controller has and the user wants to use, so a
 	 * disabled trigger rumble mode hides the trigger motors, too.
 	 */
+	xdata->capabilities.main_rumble = !(xdata->quirks & XPADNEO_QUIRK_NO_MAIN_RUMBLE);
 	xdata->capabilities.trigger_rumble =
 	    !(xdata->quirks & XPADNEO_QUIRK_NO_TRIGGER_RUMBLE) &&
 	    param_trigger_rumble_mode != PARAM_TRIGGER_RUMBLE_DISABLE;
@@ -463,7 +474,15 @@ int xpadneo_rumble_init(struct hid_device *hdev)
 	gamepad->ff->erase = ff_erase_effect;
 	gamepad->ff->playback = rumble_playback;
 
-	if (param_ff_connect_notify)
+	if (!xdata->capabilities.main_rumble && !xdata->capabilities.trigger_rumble)
+		hid_info(hdev, "no rumble motors announced\n");
+
+	/*
+	 * Controllers without motors still accept rumble reports, so keep the force feedback
+	 * device for games that expect one, but there is nothing to feel in a welcome rumble.
+	 */
+	if (param_ff_connect_notify &&
+	    (xdata->capabilities.main_rumble || xdata->capabilities.trigger_rumble))
 		queue_work(rumble_wq, &xdata->rumble.init_worker);
 	else
 		/* publish readiness once all rumble state is initialized */
