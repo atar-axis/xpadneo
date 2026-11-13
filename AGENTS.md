@@ -16,6 +16,10 @@
   sign-off requirements.
 - AI-assisted work must remain human-owned: a human reviews, tests, signs off,
   and takes responsibility for submitted commits.
+- Write AI-assisted text as the human author's own statement. Do not narrate
+  the human in the third person ("the owner confirmed", "the user tested");
+  state verified results directly and attribute only third parties, such as
+  other reporters or linked issues.
 - AI agents must not add `Co-authored-by` trailers for themselves or other AI
   tools.
 - AI-assisted pull requests must declare AI assistance in the pull request
