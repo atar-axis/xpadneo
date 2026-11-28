@@ -38,6 +38,13 @@ Quote from [@atar-axis (Florian Dollinger)](https://github.com/atar-axis), creat
 
 These other projects may not support some of the advanced features of xpadneo.
 
+xpadneo itself does not offer response curves, custom deadzones, or remapping. For this, look at
+[xmorpheo](https://xpadneo.github.io/xmorpheo/), a sibling project that reshapes the axes of HID input devices in the
+kernel using HID-BPF, before xpadneo, evdev, SDL, or `hidraw` readers like Proton see them. It supports response
+curves, deadzones, and inverting, swapping, or combining axes, e.g., for a left-handed stick layout. It does not
+remap buttons yet, and it needs Linux 6.11 or newer. Source code and issues are on
+[GitHub](https://github.com/xpadneo/xmorpheo).
+
 
 ## Heads Up Package Maintainers
 
