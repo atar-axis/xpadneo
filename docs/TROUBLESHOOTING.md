@@ -259,6 +259,10 @@ not increase deadzones to arbitrarily high values for all users. Use the game or
 the deadzone. Controllers that use contact-less sensors (hall effect, MR, AMR, or TMR sensors) are usually not
 affected.
 
+If neither the game nor the kernel offers a suitable deadzone, [xmorpheo](https://xpadneo.github.io/xmorpheo/) can
+apply a deadzone or response curve per axis to the controller before any game or driver sees the input, including
+games in Proton that read the device through `hidraw`.
+
 
 ### Gamepad Axes Are Swapped, Seemingly Unresponsive or Strange Behavior
 
