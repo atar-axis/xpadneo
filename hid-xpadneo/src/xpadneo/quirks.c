@@ -17,7 +17,7 @@ static struct {
 module_param_array_named(quirks, param_quirks.args, charp, &param_quirks.nargs, 0644);
 MODULE_PARM_DESC(quirks,
 		 "(string) Override or change device quirks, specify as: \"MAC1{:,+,-}quirks1[,...16]\""
-		 ", MAC format = 11:22:33:44:55:66"
+		 ", MAC format = 11:22:33:44:55:66 (unique ID if not Bluetooth)"
 		 ", no pulse parameters = " __stringify(XPADNEO_QUIRK_NO_PULSE)
 		 ", no trigger rumble = " __stringify(XPADNEO_QUIRK_NO_TRIGGER_RUMBLE)
 		 ", no motor masking = " __stringify(XPADNEO_QUIRK_NO_MOTOR_MASK)
@@ -73,6 +73,8 @@ int xpadneo_quirks_init(struct xpadneo_devdata *xdata)
 	struct hid_device *hdev = xdata->hdev;
 	struct input_dev *gamepad = xdata->gamepad.idev;
 	u32 quirks_set = 0, quirks_unset = 0, quirks_override = U32_MAX;
+	/* only Bluetooth devices carry their MAC address as unique ID */
+	bool has_mac = (hdev->bus == BUS_BLUETOOTH);
 	u8 oui_byte = 0;
 	char oui[3] = { };
 
@@ -83,13 +85,14 @@ int xpadneo_quirks_init(struct xpadneo_devdata *xdata)
 		    && (strncmp(q->name_match, gamepad->name, q->name_len) == 0))
 			xdata->quirks |= q->flags;
 
-		if (q->oui_match && gamepad->uniq
+		if (has_mac && q->oui_match && gamepad->uniq
 		    && (strncasecmp(q->oui_match, gamepad->uniq, 8) == 0))
 			xdata->quirks |= q->flags;
 	}
 
 	kernel_param_lock(THIS_MODULE);
-	for (int i = 0; gamepad->uniq && (i < param_quirks.nargs); i++) {
+	/* an empty unique ID would match every argument */
+	for (int i = 0; gamepad->uniq && gamepad->uniq[0] && (i < param_quirks.nargs); i++) {
 		const char *arg = param_quirks.args[i];
 		size_t uniq_len = strnlen(gamepad->uniq, 18);
 		size_t arg_len = strnlen(arg, 128);
@@ -154,6 +157,7 @@ int xpadneo_quirks_init(struct xpadneo_devdata *xdata)
 	 */
 	if (((xdata->quirks & XPADNEO_QUIRK_NO_HEURISTICS) == 0)
 	    && ((xdata->quirks & XPADNEO_QUIRK_SIMPLE_CLONE) == 0)
+	    && has_mac
 	    && (strscpy(oui, gamepad->uniq, sizeof(oui)) == -E2BIG)
 	    && (kstrtou8(oui, 16, &oui_byte) == 0)) {
 		/*
