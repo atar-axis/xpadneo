@@ -133,6 +133,13 @@ PID 0x0B22 while the other models identify with PID 0x0B13. This has some known 
 Across all models, xpadneo won't support audio features of the controllers because the firmware doesn't support audio
 in Bluetooth mode. In the future, xpadneo may support audio when USB and dongle support will be added.
 
+xpadneo is a HID driver. Most Xbox controllers only use HID via Bluetooth: with a USB cable or the wireless dongle, they
+use the GIP protocol, which xpadneo does not support. Controllers that use HID via USB can be supported, but this is
+experimental and you should expect problems, e.g., with software that identifies controllers by their USB IDs. If you
+run into such problems, please report a bug. As a temporary measure, unload xpadneo with `sudo rmmod hid_xpadneo`: the
+default driver of the kernel then takes over until the controller reconnects. To keep xpadneo away from the controller
+for longer, uninstall it for the time being.
+
 There are two modes for rumble: Streaming and non-streaming. Streaming means, a game will send one rumble command per
 frame. Non-streaming means, effects are sent in advance, planned into the future, and can potentially play at the same
 time. This is mostly useful for force feedback effects, which Xbox controllers cannot replicate, they only support

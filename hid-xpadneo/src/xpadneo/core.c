@@ -29,7 +29,7 @@
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("Florian Dollinger <dollinger.florian@gmx.de>");
 MODULE_AUTHOR("Kai Krakow <kai@kaishome.de>");
-MODULE_DESCRIPTION("Linux kernel driver for Xbox ONE S+ gamepads (Bluetooth), including rumble");
+MODULE_DESCRIPTION("Linux kernel driver for XBOX compatible gamepads");
 MODULE_VERSION(XPADNEO_VERSION);
 MODULE_SOFTDEP("pre: uhid");
 
@@ -146,6 +146,34 @@ static void core_remove(struct hid_device *hdev)
 #if KERNEL_VERSION(4, 18, 0) > LINUX_VERSION_CODE
 #error "kernel version 4.18.0+ required for HID_QUIRK_INPUT_PER_APP"
 #endif
+/*
+ * The version of a Bluetooth device is its firmware version, which tells the
+ * Bluetooth protocol it uses. Other buses store something else there: usbhid
+ * replaces it with the release of the HID specification before the driver is
+ * probed.
+ */
+static void detect_bluetooth_protocol(struct xpadneo_devdata *xdata)
+{
+	struct hid_device *hdev = xdata->hdev;
+
+	if (hdev->version == 0x00000903)
+		hid_warn(hdev, "buggy firmware detected, please upgrade to the latest version\n");
+	else if (hdev->version < 0x00000500)
+		hid_warn(hdev,
+			 "classic Bluetooth firmware version %x.%02x, please upgrade for better stability\n",
+			 hdev->version >> 8, (u8)hdev->version);
+	else if (hdev->version < 0x00000512) {
+		xdata->uses_hogp = true;
+		hid_warn(hdev,
+			 "BLE firmware version %x.%02x, please upgrade for better stability\n",
+			 hdev->version >> 8, (u8)hdev->version);
+	} else {
+		xdata->uses_hogp = true;
+		hid_info(hdev, "BLE firmware version %x.%02x\n",
+			 hdev->version >> 8, (u8)hdev->version);
+	}
+}
+
 static int core_probe(struct hid_device *hdev, const struct hid_device_id *id)
 {
 	int ret, index;
@@ -178,22 +206,8 @@ static int core_probe(struct hid_device *hdev, const struct hid_device_id *id)
 	xpadneo_events_init(xdata);
 
 	xdata->uses_hogp = false;
-	if (hdev->version == 0x00000903)
-		hid_warn(hdev, "buggy firmware detected, please upgrade to the latest version\n");
-	else if (hdev->version < 0x00000500)
-		hid_warn(hdev,
-			 "classic Bluetooth firmware version %x.%02x, please upgrade for better stability\n",
-			 hdev->version >> 8, (u8)hdev->version);
-	else if (hdev->version < 0x00000512) {
-		xdata->uses_hogp = (hdev->bus == BUS_BLUETOOTH);
-		hid_warn(hdev,
-			 "BLE firmware version %x.%02x, please upgrade for better stability\n",
-			 hdev->version >> 8, (u8)hdev->version);
-	} else {
-		xdata->uses_hogp = (hdev->bus == BUS_BLUETOOTH);
-		hid_info(hdev, "BLE firmware version %x.%02x\n",
-			 hdev->version >> 8, (u8)hdev->version);
-	}
+	if (hdev->bus == BUS_BLUETOOTH)
+		detect_bluetooth_protocol(xdata);
 
 	/* log if we are using the HOGP protocol */
 	if (xdata->uses_hogp) {

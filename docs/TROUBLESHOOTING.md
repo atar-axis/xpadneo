@@ -227,8 +227,8 @@ not pairing with Bluez. There are some specific workarounds:
     Sadly, it's hard to install on another Linux, and Bluez is the only stack easily provided on most Linux
     distributions.
 - If none of these options worked, or you can't try them, then the only solution is to plug the controller using a USB
-  cord. As for now, it won't load the xpadneo driver, but the default controller driver. USB support may be added soon
-  to xpadneo.
+  cord. The controller then uses the GIP protocol instead of HID, which xpadneo does not support, so the default
+  controller driver is used instead of xpadneo.
 
 
 ### Gamepad Battery Is Missing in sysfs
