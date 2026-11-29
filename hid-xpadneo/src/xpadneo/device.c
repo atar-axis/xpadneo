@@ -266,6 +266,36 @@ const __u8 *xpadneo_device_report_fixup(struct hid_device *hdev, __u8 *rdesc, un
 		}
 	}
 
+	/*
+	 * Newer descriptors pack the sparse button word plus a trailing bit:
+	 * the trailing field must stay 1 bit wide because the first output
+	 * item of report 3 inherits the report count and would grow.
+	 */
+	if (*rsize >= 111 &&
+	    rdesc[87] == 0x05 && rdesc[88] == 0x09 &&
+	    rdesc[89] == 0x19 && rdesc[90] == 0x01 &&
+	    rdesc[91] == 0x29 && rdesc[92] == 0x0F &&
+	    rdesc[101] == 0x95 && rdesc[102] == 0x0F &&
+	    rdesc[103] == 0x75 && rdesc[104] == 0x01 &&
+	    rdesc[105] == 0x81 && rdesc[106] == 0x02) {
+		bool padded = rdesc[107] == 0x95 && rdesc[108] == 0x01 &&
+			      rdesc[109] == 0x81 && rdesc[110] == 0x03;
+		bool record = *rsize >= 115 &&
+			      rdesc[107] == 0x05 && rdesc[108] == 0x0C &&
+			      rdesc[109] == 0x09 && rdesc[110] == 0xB2 &&
+			      rdesc[111] == 0x95 && rdesc[112] == 0x01 &&
+			      rdesc[113] == 0x81 && rdesc[114] == 0x02;
+
+		if (padded || record) {
+			hid_notice(hdev, "fixing up button mapping\n");
+			rdesc[92] = 0x0C;	/* 15 buttons -> 12 buttons */
+			rdesc[102] = 0x0C;	/* 15 bits -> 12 bits buttons */
+			if (record)
+				rdesc[114] = 0x03;	/* Consumer Record -> constant */
+			xdata->quirks |= XPADNEO_QUIRK_LINUX_BUTTONS;
+		}
+	}
+
 	fixup_xbe2_paddles(hdev, rdesc, *rsize);
 
 	return rdesc;

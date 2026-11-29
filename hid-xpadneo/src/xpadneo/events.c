@@ -77,9 +77,19 @@ static const struct linux_button linux_buttons_share[] = {
 	{ 16, 0 },		/* Share */
 };
 
+static const struct linux_button linux_buttons_compact[] = {
+	{ 14, 0 }, { 14, 1 },	/* A, B */
+	{ 14, 3 }, { 14, 4 },	/* X, Y */
+	{ 14, 6 }, { 14, 7 },	/* LB, RB */
+	{ 15, 2 }, { 15, 3 },	/* Back, Menu */
+	{ 15, 5 }, { 15, 6 },	/* LS, RS */
+	{ 15, 4 },		/* Xbox */
+};
+
 #ifdef static_assert
 static_assert(ARRAY_SIZE(linux_buttons) <= 16);
 static_assert(ARRAY_SIZE(linux_buttons_share) <= 16);
+static_assert(ARRAY_SIZE(linux_buttons_compact) <= 16);
 #endif
 
 static const struct linux_button_layout linux_layout = {
@@ -92,6 +102,12 @@ static const struct linux_button_layout linux_layout_share = {
 	.buttons = linux_buttons_share,
 	.count = ARRAY_SIZE(linux_buttons_share),
 	.report_size = 17,
+};
+
+static const struct linux_button_layout linux_layout_compact = {
+	.buttons = linux_buttons_compact,
+	.count = ARRAY_SIZE(linux_buttons_compact),
+	.report_size = 16,
 };
 
 /*
@@ -375,8 +391,14 @@ int xpadneo_events_raw_event(struct hid_device *hdev, struct hid_report *report,
 
 	/* correct button mapping of Xbox controllers in Linux mode */
 	if ((xdata->quirks & XPADNEO_QUIRK_LINUX_BUTTONS) && report->id == 1) {
-		const struct linux_button_layout *layout =
-			xdata->capabilities.share_button ? &linux_layout_share : &linux_layout;
+		const struct linux_button_layout *layout;
+
+		if (reportsize == 16)
+			layout = &linux_layout_compact;
+		else if (xdata->capabilities.share_button)
+			layout = &linux_layout_share;
+		else
+			layout = &linux_layout;
 
 		remap_linux_buttons(hdev, data, reportsize, layout);
 	}
@@ -568,6 +590,9 @@ int xpadneo_events_input_configured(struct hid_device *hdev, struct hid_input *h
 		if (!xdata->capabilities.hw_profiles)
 			hid_info(hdev, "mapping profiles detected\n");
 		xdata->capabilities.hw_profiles = true;
+		return 0;
+	case 0xFF450063:
+		hid_info(hdev, "vendor application ignored\n");
 		return 0;
 	default:
 		hid_warn(hdev, "unhandled input application 0x%x\n", hi->application);
