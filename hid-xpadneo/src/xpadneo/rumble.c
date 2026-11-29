@@ -16,6 +16,9 @@
 #include "xpadneo.h"
 #include "helpers.h"
 
+/* always include last */
+#include "compat.h"
+
 /* module parameter "trigger_rumble_mode" */
 #define PARAM_TRIGGER_RUMBLE_PRESSURE 0
 #define PARAM_TRIGGER_RUMBLE_RESERVED 1
