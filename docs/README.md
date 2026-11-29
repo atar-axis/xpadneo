@@ -115,7 +115,9 @@ PID 0x0B22 while the other models identify with PID 0x0B13. This has some known 
   layers (SDL2, Stadia via Chrome Gamepad API, etc)
 - Working paddles (buttons on the backside of the controller)
 - Correct axis range (signed, important for e.g. RPCS3)
-- Supports battery level indication (including the Play 'n Charge Kit)
+- Supports battery level indication (including the Play 'n Charge Kit) for controllers that report it via HID;
+  controllers with Bluetooth LE firmware may report it to bluez instead, see
+  [Troubleshooting](https://atar-axis.github.io/xpadneo/#gamepad-battery-is-missing-in-sysfs)
   ![Battery Level Indication](./img/battery_support.png)
 - Easy installation
 - Exposes the currently selected profile to user-space (Xbox Elite 2 controllers, or emulated)
