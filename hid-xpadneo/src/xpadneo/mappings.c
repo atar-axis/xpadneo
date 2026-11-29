@@ -93,6 +93,7 @@ static const struct usage_map usage_maps[] = {
 	USAGE_IGN(0x9001A),
 	USAGE_IGN(0x9001C),
 	USAGE_IGN(0xC00B9),	/* KEY_SHUFFLE button */
+	USAGE_IGN(0xFF450063),	/* vendor application */
 };
 
 /* same bit order as the combined paddle usage, see the event handler */

@@ -25,5 +25,8 @@
     <modalias>hid:b0005g*v0000045Ep00000B22*</modalias>
     <!-- Xbox Series X|S -->
     <modalias>hid:b0005g*v0000045Ep00000B13*</modalias>
+    <!-- XBOX Nano Controller -->
+    <modalias>hid:b0005g*v0000045Ep00000B4F*</modalias>
+    <modalias>hid:b0003g*v0000045Ep00000B4E*</modalias>
   </provides>
 </component>
