@@ -185,5 +185,7 @@ void xpadneo_power_remove(struct xpadneo_devdata *xdata)
 	xdata->battery.name = NULL;
 	xdata->battery.name_pnc = NULL;
 
-	hid_info(hdev, "battery removed\n");
+	/* the power supply is only registered after the first battery report */
+	if (xdata->battery.psy)
+		hid_info(hdev, "battery removed\n");
 }
