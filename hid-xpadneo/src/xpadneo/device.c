@@ -235,6 +235,16 @@ const __u8 *xpadneo_device_report_fixup(struct hid_device *hdev, __u8 *rdesc, un
 			rdesc[78] = 0x01;	/* Simulation -> Gendesk */
 			rdesc[80] = 0x35;	/* Accelerator -> Rz */
 		}
+		/* both triggers share one Simulation page declaration */
+		if (rdesc[41] == 0x05 && rdesc[42] == 0x02 &&
+		    rdesc[43] == 0x09 && rdesc[44] == 0xC5 &&
+		    rdesc[58] == 0x09 && rdesc[59] == 0xC4) {
+			hid_notice(hdev, "fixing up Z axis\n");
+			rdesc[42] = 0x01;	/* Simulation -> Gendesk */
+			rdesc[44] = 0x32;	/* Brake -> Z */
+			hid_notice(hdev, "fixing up Rz axis\n");
+			rdesc[59] = 0x35;	/* Accelerator -> Rz */
+		}
 	}
 
 	/* fixup reported button count for Xbox controllers in Linux mode */
