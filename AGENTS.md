@@ -116,6 +116,14 @@ Default section order:
 ## Project Work Guidance
 
 - Keep commits small, separable, and bisectable.
+- Put documentation and guide updates into the commit that makes the change
+  they describe. Separate documentation commits are for content that stands on
+  its own.
+- Start the commit subject with the area it touches, following the existing
+  history: `xpadneo, <area>:` for the driver package, e.g. `xpadneo, events:`
+  or `xpadneo, docs:`, and `docs:` for project-wide documentation.
+  If a commit touches several areas, name the one whose problem it solves,
+  not the places it had to change along the way.
 - Do not mix safe fixes with behavior changes, default flips, or broad driver
   rewrites.
 - Keep compatibility-sensitive changes conservative on `master` and stable
