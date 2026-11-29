@@ -231,6 +231,34 @@ not pairing with Bluez. There are some specific workarounds:
   to xpadneo.
 
 
+### Gamepad Battery Is Missing in sysfs
+
+xpadneo registers a battery as `/sys/class/power_supply/xpadneo_battery_*` once the controller sends its battery level
+in a HID report. The first report usually arrives one or two seconds after connecting, sometimes up to ten seconds, so
+the battery always shows up with a delay.
+
+Controllers with Bluetooth LE firmware may not send this report at all. They report the battery level through the
+Bluetooth battery service instead, which is handled by the bluez daemon and never reaches xpadneo. For these
+controllers, there is no battery in sysfs and no `battery registered` message in the kernel log. This was seen with an
+Xbox Series X|S controller using firmware 5.23.
+
+The battery level is still available from bluez, and desktop environments usually show it through UPower:
+
+```bash
+# use the Bluetooth address of your controller
+bluetoothctl info 11:22:33:44:55:66 | grep Battery
+busctl --system get-property org.bluez /org/bluez/hci0/dev_11_22_33_44_55_66 org.bluez.Battery1 Percentage
+upower -d
+```
+
+Scripts that read the battery level from sysfs need to read it from bluez or UPower for these controllers. If bluez
+does not show a battery, check that its battery plugin is not disabled (`bluetoothd --noplugin=battery`).
+
+Reference:
+
+* https://github.com/atar-axis/xpadneo/issues/643
+
+
 ### Gamepad Axes Have Phantom Input, Erratic Behavior, or Triggers Get Stuck
 
 If you observe some of these issues, this is usually a problem with deadzones:
