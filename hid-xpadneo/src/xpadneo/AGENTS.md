@@ -25,6 +25,11 @@ This subtree owns the xpadneo driver implementation.
   out-of-bounds access.
 - Avoid product, vendor, or transport guards in descriptor fixups unless the
   descriptor bytes alone cannot identify the faulty descriptor safely.
+- Descriptor patches change only the items that are wrong. Do not replace a
+  whole descriptor or rebuild it from a template.
+- Do not select usage mappings or report handling by product ID. Detect the
+  descriptor or report shape instead, and keep the device table to flags that
+  cannot be detected.
 - Prefer explicit device flags for known hardware capabilities and narrow skip
   paths for known false-positive heuristics.
 - Preserve existing controller behavior unless the change is explicitly scoped
