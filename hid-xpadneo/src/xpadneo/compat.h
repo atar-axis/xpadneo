@@ -9,7 +9,44 @@
 #ifndef COMPAT_H
 #define COMPAT_H
 
+#include <linux/spinlock.h>
 #include <linux/version.h>
+
+/* v6.5: guard() and scoped_guard() from linux/cleanup.h, only used for spinlock_irqsave */
+#ifndef scoped_guard
+struct xpadneo_spinlock_guard {
+	spinlock_t *lock;
+	unsigned long flags;
+};
+
+static inline struct xpadneo_spinlock_guard xpadneo_spinlock_guard_lock(spinlock_t *lock)
+{
+	struct xpadneo_spinlock_guard guard = { .lock = lock };
+
+	spin_lock_irqsave(guard.lock, guard.flags);
+	return guard;
+}
+
+static inline void xpadneo_spinlock_guard_unlock(struct xpadneo_spinlock_guard *guard)
+{
+	spin_unlock_irqrestore(guard->lock, guard->flags);
+}
+
+#define __xpadneo_guard_spinlock_irqsave(var, lock) \
+	struct xpadneo_spinlock_guard var \
+	__attribute__((cleanup(xpadneo_spinlock_guard_unlock))) = xpadneo_spinlock_guard_lock(lock)
+
+/* guard(spinlock_irqsave)(&lock) holds the lock until the end of the scope */
+#define xpadneo_guard_spinlock_irqsave(lock) \
+	__xpadneo_guard_spinlock_irqsave(__UNIQUE_ID(guard), lock)
+#define guard(name) xpadneo_guard_##name
+
+/* scoped_guard(spinlock_irqsave, &lock) holds the lock for the following statement */
+#define xpadneo_scoped_guard_spinlock_irqsave(lock) \
+	for (__xpadneo_guard_spinlock_irqsave(__guard, lock), *__done = NULL; !__done; \
+	     __done = (void *)1)
+#define scoped_guard(name, args...) xpadneo_scoped_guard_##name(args)
+#endif
 
 /* v4.19: ida_simple_{get,remove}() have been replaced */
 #if KERNEL_VERSION(4, 19, 0) >= LINUX_VERSION_CODE

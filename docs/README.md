@@ -61,10 +61,13 @@ new method allows frequencies up to 100 hz which is the limit of the controller'
 
 ## Breaking Changes
 
-### Kernel 4.18 or newer required
+### Kernel 5.18 or newer required
 
-As of xpadneo v0.10, we require kernel 4.18 or later to utilize `HID_QUIRK_INPUT_PER_APP` which splits the gamepad into
-multiple sub-devices to fix problems and incompatibilities at several layers.
+xpadneo uses C11 language features, which the kernel build enables since kernel 5.18. Older kernels may still work if
+you pass `KCFLAGS=-std=gnu11` to the build, but this is not tested.
+
+Kernel 4.18 is the hard minimum: as of xpadneo v0.10, we require it to utilize `HID_QUIRK_INPUT_PER_APP` which splits
+the gamepad into multiple sub-devices to fix problems and incompatibilities at several layers.
 
 
 ### Paddle Button Codes Changed
