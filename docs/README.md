@@ -175,6 +175,14 @@ This controller uses BLE (Bluetooth low energy) and can only be supported if you
 input experience. See also: [Troubleshooting](https://atar-axis.github.io/xpadneo/#troubleshooting).
 
 
+### Xbox Nano Controller
+
+Basic support for the Xbox Nano Controller is present, over Bluetooth LE (`045E:0B4F`) and over USB (`045E:0B4E`,
+HID, which is [experimental](#unavailable-features)). The model has no vibration motors, so no rumble capabilities are
+announced and no welcome rumble is sent. It has no Share button, and the configurable Action button below the logo
+sends no HID usage of its own, so it stays unmapped. Mouse mode uses the mouse application declared by the controller.
+
+
 ### 8BitDo Controllers
 
 This driver supports the Nintendo layout of those controllers to exposes them correctly as button A, B, X, and Y
