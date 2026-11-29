@@ -527,6 +527,10 @@ int xpadneo_events_input_configured(struct hid_device *hdev, struct hid_input *h
 		hid_info(hdev, "consumer control detected\n");
 		xdata->consumer.idev = hi->input;
 		return 0;
+	case HID_GD_MOUSE:
+		hid_info(hdev, "mouse detected\n");
+		xdata->mouse.idev = hi->input;
+		return 0;
 	case 0xFF000005:
 		/* FIXME: this is no longer in the current firmware */
 		if (!xdata->capabilities.hw_profiles)
