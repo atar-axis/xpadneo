@@ -142,6 +142,14 @@ struct xpadneo_devdata {
 	bool shift_mode, profile_switched;
 	u8 last_profile, profile;
 
+	/* debouncing of the Xbox button, the lock orders its release against a new press */
+	spinlock_t xbox_lock;
+	struct delayed_work xbox_release_work;
+	unsigned long xbox_released_at;
+	bool xbox_release_pending;
+	/* got the press of the Xbox button if it is not used as a shift key */
+	struct input_dev *xbox_idev;
+
 	/* detected device capabilities */
 	struct {
 		bool hw_profiles;
@@ -260,5 +268,7 @@ extern int xpadneo_mappings_input(struct hid_device *, struct hid_input *,
 extern int xpadneo_events_raw_event(struct hid_device *, struct hid_report *, u8 *, int);
 extern int xpadneo_events_event(struct hid_device *, struct hid_field *, struct hid_usage *, __s32);
 extern int xpadneo_events_input_configured(struct hid_device *, struct hid_input *);
+extern void xpadneo_events_init(struct xpadneo_devdata *);
+extern void xpadneo_events_remove(struct xpadneo_devdata *);
 
 #endif

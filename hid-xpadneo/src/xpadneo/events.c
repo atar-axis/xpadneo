@@ -19,6 +19,26 @@
 #define XPADNEO_XBE2_PROFILES_MAX 4
 
 /*
+ * The Xbox button sits loosely in its frame and its contact chatters: the
+ * controller reports short additional presses right before or after the real
+ * one, and may drop the button for a report while it is held. Presses that
+ * follow each other within this time belong to the same press. This is a
+ * lower bound: the work may run later, depending on HZ and system load, which
+ * only delays the events of the button a little more.
+ */
+#define XPADNEO_XBOX_BUTTON_DEBOUNCE_MS 60
+
+/* the current jiffy has already begun, so wait for one more to not fall short */
+#define XBOX_BUTTON_DEBOUNCE_JIFFIES (msecs_to_jiffies(XPADNEO_XBOX_BUTTON_DEBOUNCE_MS) + 1)
+
+/*
+ * Another button pressed this shortly after the Xbox button was released
+ * still counts as pressed together with it. This tolerates a contact dropout
+ * of a report or a slightly early release during a button combination.
+ */
+#define XPADNEO_XBOX_BUTTON_GRACE_MS 20
+
+/*
  * Controllers in Linux mode send a sparse button bitmap in report 0x01.
  * Each layout lists the source bit of every button, indexed by the
  * consecutive button position that xpadneo exposes.
@@ -142,6 +162,13 @@ MODULE_PARM_DESC(disable_shift_mode,
 		 "(bool) Disable use Xbox logo button as shift. Will prohibit profile switching when enabled. "
 		 "0: disable, 1: enable.");
 
+/* the Xbox button was used as a shift key, so its release must not send a press */
+static void shift_mode_used(struct xpadneo_devdata *xdata)
+{
+	scoped_guard(spinlock_irqsave, &xdata->xbox_lock)
+		xdata->profile_switched = true;
+}
+
 static void switch_profile(struct xpadneo_devdata *xdata, const u8 profile, const bool emulated)
 {
 	if (xdata->profile != profile) {
@@ -151,7 +178,111 @@ static void switch_profile(struct xpadneo_devdata *xdata, const u8 profile, cons
 
 	/* Indicate to profile emulation that a request was made */
 	if (emulated)
-		xdata->profile_switched = true;
+		shift_mode_used(xdata);
+}
+
+/*
+ * The Xbox button counts as released now. This is called with the lock held,
+ * which also covers sending the input events that are still due, so a new
+ * press cannot be reported before them.
+ */
+static void xbox_button_released(struct xpadneo_devdata *xdata)
+{
+	struct input_dev *gamepad = xdata->gamepad.idev;
+	struct input_dev *idev = xdata->xbox_idev;
+	bool click = xdata->shift_mode && !xdata->profile_switched;
+
+	xdata->xbox_release_pending = false;
+	xdata->xbox_idev = NULL;
+	xdata->shift_mode = false;
+	xdata->profile_switched = false;
+
+	if (idev) {
+		/* the press was already passed on */
+		input_report_key(idev, BTN_XBOX, 0);
+		input_sync(idev);
+	} else if (click && gamepad) {
+		/* replay cached event */
+		input_report_key(gamepad, BTN_XBOX, 1);
+		input_sync(gamepad);
+		/* synthesize the release to remove the scan code */
+		input_report_key(gamepad, BTN_XBOX, 0);
+		input_sync(gamepad);
+	}
+}
+
+/*
+ * The Xbox button acts as a shift key: its press is cached, and the input
+ * events are only sent when it is released without having pressed another
+ * button. With the shift mode disabled, its press is passed on to the given
+ * input device instead. Either way, a press counts immediately, but the
+ * release only counts after the button stayed released for the debounce time.
+ *
+ * Returns whether the event has to be passed on.
+ */
+static bool xbox_button_event(struct xpadneo_devdata *xdata, struct input_dev *idev, bool pressed)
+{
+	guard(spinlock_irqsave)(&xdata->xbox_lock);
+
+	if (!pressed) {
+		if ((xdata->shift_mode || xdata->xbox_idev) && !xdata->xbox_release_pending) {
+			xdata->xbox_release_pending = true;
+			xdata->xbox_released_at = jiffies;
+			schedule_delayed_work(&xdata->xbox_release_work,
+					      XBOX_BUTTON_DEBOUNCE_JIFFIES);
+		}
+		return false;
+	}
+
+	/* a pending release was contact chatter, the button is still held */
+	xdata->xbox_release_pending = false;
+	if (xdata->shift_mode || xdata->xbox_idev)
+		return false;
+
+	if (param_disable_shift_mode) {
+		xdata->xbox_idev = idev;
+		return true;
+	}
+
+	xdata->shift_mode = true;
+	return false;
+}
+
+/*
+ * Another button was pressed while the release of the Xbox button is being
+ * debounced. Unless it closely follows the release, finish the release now,
+ * so the input events of the Xbox button are sent before the other button.
+ */
+static void xbox_button_flush(struct xpadneo_devdata *xdata)
+{
+	unsigned long grace = msecs_to_jiffies(XPADNEO_XBOX_BUTTON_GRACE_MS);
+
+	guard(spinlock_irqsave)(&xdata->xbox_lock);
+
+	if (xdata->xbox_release_pending && !time_before(jiffies, xdata->xbox_released_at + grace))
+		xbox_button_released(xdata);
+}
+
+static void xbox_button_release_worker(struct work_struct *work)
+{
+	struct xpadneo_devdata *xdata =
+	    container_of(to_delayed_work(work), struct xpadneo_devdata, xbox_release_work);
+	unsigned long deadline;
+
+	guard(spinlock_irqsave)(&xdata->xbox_lock);
+
+	/* the button was pressed again, or the release is already finished */
+	if (!xdata->xbox_release_pending)
+		return;
+
+	/* this work was queued for an earlier release, wait for the latest one */
+	deadline = xdata->xbox_released_at + XBOX_BUTTON_DEBOUNCE_JIFFIES;
+	if (time_before(jiffies, deadline)) {
+		schedule_delayed_work(&xdata->xbox_release_work, deadline - jiffies);
+		return;
+	}
+
+	xbox_button_released(xdata);
 }
 
 static void switch_triggers(struct xpadneo_devdata *xdata, const u8 mode)
@@ -261,6 +392,12 @@ int xpadneo_events_event(struct hid_device *hdev, struct hid_field *field,
 	struct input_dev *gamepad = xdata->gamepad.idev;
 	struct input_dev *keyboard = xdata->keyboard.idev;
 
+	/* a button pressed after the Xbox button must not overtake its delayed events */
+	if ((usage->type == EV_KEY) && (usage->code != BTN_XBOX) &&
+	    (field->flags & HID_MAIN_ITEM_VARIABLE) &&
+	    value && !field->value[usage->usage_index])
+		xbox_button_flush(xdata);
+
 	if (xpadneo_mouse_event(xdata, usage, value))
 		goto stop_processing;
 
@@ -302,32 +439,11 @@ int xpadneo_events_event(struct hid_device *hdev, struct hid_field *field,
 			xdata->last_abs_rz = value;
 			break;
 		}
-	} else if (!param_disable_shift_mode && (usage->type == EV_KEY)
-		   && (usage->code == BTN_XBOX)) {
-		/*
-		 * Handle the Xbox logo button: We want to cache the button
-		 * down event to allow for profile switching. The button will
-		 * act as a shift key and only send the input events when
-		 * released without pressing an additional button.
-		 */
-
-		if (!xdata->shift_mode && (value == 1)) {
-			/* cache this event */
-			xdata->shift_mode = true;
-		} else if (xdata->shift_mode && (value == 0)) {
-			xdata->shift_mode = false;
-			if (xdata->profile_switched) {
-				xdata->profile_switched = false;
-			} else {
-				/* replay cached event */
-				input_report_key(gamepad, BTN_XBOX, 1);
-				input_sync(gamepad);
-				/* synthesize the release to remove the scan code */
-				input_report_key(gamepad, BTN_XBOX, 0);
-				input_sync(gamepad);
-			}
-		}
-		goto stop_processing;
+	} else if ((usage->type == EV_KEY) && (usage->code == BTN_XBOX)) {
+		/* handle the Xbox logo button as a shift key, or debounce and pass it on */
+		if (!xbox_button_event(xdata, field->hidinput ? field->hidinput->input : NULL,
+				       value != 0))
+			goto stop_processing;
 	} else if ((usage->type == EV_KEY) && (usage->code == BTN_SHARE)) {
 		/* move the Share button to the keyboard device */
 		if (!keyboard)
@@ -361,7 +477,7 @@ int xpadneo_events_event(struct hid_device *hdev, struct hid_field *field,
 		switch (usage->code) {
 		case BTN_SELECT:
 			if ((value == 1) && xpadneo_mouse_toggle(xdata))
-				xdata->profile_switched = true;
+				shift_mode_used(xdata);
 			goto stop_processing;
 		}
 	}
@@ -465,4 +581,16 @@ int xpadneo_events_input_configured(struct hid_device *hdev, struct hid_input *h
 	} while (0);
 
 	return 0;
+}
+
+void xpadneo_events_init(struct xpadneo_devdata *xdata)
+{
+	spin_lock_init(&xdata->xbox_lock);
+	INIT_DELAYED_WORK(&xdata->xbox_release_work, xbox_button_release_worker);
+}
+
+void xpadneo_events_remove(struct xpadneo_devdata *xdata)
+{
+	/* no events arrive while the device is removed, so the work cannot be queued again */
+	cancel_delayed_work_sync(&xdata->xbox_release_work);
 }

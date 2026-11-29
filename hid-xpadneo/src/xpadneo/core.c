@@ -130,6 +130,7 @@ static void core_remove(struct hid_device *hdev)
 		hdev->product = xdata->original_product;
 	}
 
+	xpadneo_events_remove(xdata);
 	xpadneo_mouse_remove_timer(xdata);
 	xpadneo_rumble_remove(xdata);
 	xpadneo_quirks_remove(xdata);
@@ -169,6 +170,8 @@ static int core_probe(struct hid_device *hdev, const struct hid_device_id *id)
 	hdev->quirks |= HID_QUIRK_INPUT_PER_APP;
 	hdev->quirks |= HID_QUIRK_NO_INPUT_SYNC;
 	hid_set_drvdata(hdev, xdata);
+
+	xpadneo_events_init(xdata);
 
 	xdata->uses_hogp = false;
 	if (hdev->version == 0x00000903)
