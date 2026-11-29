@@ -29,6 +29,9 @@ This subtree owns the xpadneo driver implementation.
   paths for known false-positive heuristics.
 - Preserve existing controller behavior unless the change is explicitly scoped
   as a behavior change.
+- xpadneo is a HID driver and stays independent of the bus. Code that relies
+  on the transport, like the HOGP protocol, Bluetooth firmware versions, or
+  MAC addresses, must check the bus of the device first.
 - Describe what a controller offers in `xdata->capabilities`, named positively
   per feature. Capabilities are meant to be exported to user space, so code
   reads capabilities instead of quirk bits, whose meaning may change over time.
