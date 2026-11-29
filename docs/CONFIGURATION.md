@@ -27,6 +27,8 @@ files in `/sys/module/hid_xpadneo/parameters`:
   - Let's you adjust the quirk mode of your controller
   - Comma separated list of `address:flags` pairs (use `+flags` or `-flags` to change flags instead)
   - Specify your controller MAC address in the format `11:22:33:44:55:66`
+  - Controllers that are not connected via Bluetooth have no MAC address: use the unique ID that xpadneo logs as
+    `report descriptor: unique ID` instead (a controller without a unique ID cannot be addressed)
   - Specify the flags as sum of the following:
     - `1` if your controller does not support pulse parameters (i.e., 8BitDo controllers)
     - `2` if your controller does not support trigger rumble (most clones in compatibility mode)

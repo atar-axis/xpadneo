@@ -150,7 +150,8 @@ dump:
  *
  * Unconditionally emits one line containing the descriptor byte-length and
  * CRC-16 checksum (CRC-16/IBM, poly 0x8005, init 0), plus one line
- * describing the OUI flags.
+ * describing the OUI flags of a Bluetooth device, or the unique ID of other
+ * devices.
  *
  * Additionally performs a full hex-dump when:
  *   - the module parameter debug_descriptor=1 is set, OR
@@ -162,7 +163,9 @@ void xpadneo_debug_descriptor(const struct xpadneo_devdata *xdata, const __u8 *r
 	struct hid_device *hdev = xdata->hdev;
 	u8 oui0 = 0, oui1 = 0, oui2 = 0;
 	u16 crc = crc16(0, rdesc, rsize);
-	bool oui_valid = (parse_oui(hdev->uniq, &oui0, &oui1, &oui2) == 0);
+	/* only Bluetooth devices carry their MAC address as unique ID */
+	bool has_mac = (hdev->bus == BUS_BLUETOOTH);
+	bool oui_valid = has_mac && (parse_oui(hdev->uniq, &oui0, &oui1, &oui2) == 0);
 	bool is_laa = !!(oui0 & XPADNEO_OUI_IS_LAA);
 	bool is_multicast = !!(oui0 & XPADNEO_OUI_IS_MULTICAST);
 	bool do_dump;
@@ -176,8 +179,10 @@ void xpadneo_debug_descriptor(const struct xpadneo_devdata *xdata, const __u8 *r
 			 oui0, oui1, oui2, oui0,
 			 is_laa ? "locally-administered (LAA)" : "globally-assigned",
 			 is_multicast ? "multicast" : "unicast");
-	} else {
+	} else if (has_mac) {
 		hid_info(hdev, "report descriptor: OUI unavailable (uniq='%.17s')\n", hdev->uniq);
+	} else {
+		hid_info(hdev, "report descriptor: unique ID '%s'\n", hdev->uniq);
 	}
 
 	do_dump = param_debug_descriptor;
