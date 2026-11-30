@@ -93,6 +93,7 @@ static const struct usage_map usage_maps[] = {
 	USAGE_IGN(0x9001A),
 	USAGE_IGN(0x9001C),
 	USAGE_IGN(0xC00B9),	/* KEY_SHUFFLE button */
+	USAGE_IGN(0xFF450063),	/* vendor application */
 };
 
 /* same bit order as the combined paddle usage, see the event handler */
@@ -129,6 +130,14 @@ int xpadneo_mappings_input(struct hid_device *hdev, struct hid_input *hi,
 {
 	struct xpadneo_devdata *xdata = hid_get_drvdata(hdev);
 	int i = 0;
+
+	/*
+	 * A mouse application maps its buttons to BTN_LEFT etc. by itself;
+	 * the gamepad table would turn them into BTN_A/B/X, which makes udev
+	 * tag the device as a joystick and libinput ignore it.
+	 */
+	if (field->application == HID_GD_MOUSE)
+		return MAP_AUTO;
 
 	if (usage->hid == HID_DC_BATTERYSTRENGTH) {
 		xdata->battery.report_id = field->report->id;
