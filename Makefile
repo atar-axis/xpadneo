@@ -6,6 +6,8 @@ MODPROBE_CONFS := xpadneo.conf
 UDEV_RULES := 60-xpadneo.rules 70-xpadneo-disable-hidraw.rules
 DOC_SRCS := NEWS.md $(filter-out docs/AGENTS.md,$(wildcard docs/[0-9A-Z]*.md))
 DOCS := $(notdir $(DOC_SRCS))
+DKMS_SRCS := dkms.conf src/Makefile $(patsubst hid-xpadneo/%,%,$(wildcard hid-xpadneo/src/xpadneo/*.[ch]))
+DKMS_SCRIPTS := dkms.post_install dkms.post_remove
 
 ifeq ($(PREFIX),)
   DKMS ?= dkms
@@ -69,7 +71,9 @@ install: build
 	install -D -m 0644 -t $(PREFIX)$(ETC_PREFIX)/udev/rules.d $(UDEV_RULES:%=hid-xpadneo/etc-udev-rules.d/%)
 	install -D -m 0644 -t $(PREFIX)$(DOC_PREFIX) $(DOC_SRCS)
 	$(UDEVADM) control --reload
-	$(DKMS) add hid-xpadneo
+	for f in $(DKMS_SRCS); do install -D -m 0644 "hid-xpadneo/$$f" "$(PREFIX)/usr/src/hid-xpadneo-$(shell cat VERSION)/$$f" || exit; done
+	install -D -m 0755 -t "$(PREFIX)/usr/src/hid-xpadneo-$(shell cat VERSION)" $(DKMS_SCRIPTS:%=hid-xpadneo/%)
+	$(DKMS) add "hid-xpadneo/$(shell cat VERSION)"
 
 dkms-install: install
 	$(DKMS) build "hid-xpadneo/$(shell cat VERSION)"
