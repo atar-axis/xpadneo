@@ -142,6 +142,7 @@ struct xpadneo_devdata {
 
 	/* profile switching */
 	bool shift_mode, profile_switched;
+	u8 shift_handled;
 	u8 last_profile, profile;
 
 	/* debouncing of the Xbox button, the lock orders its release against a new press */

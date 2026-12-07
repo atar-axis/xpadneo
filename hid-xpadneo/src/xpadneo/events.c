@@ -169,6 +169,36 @@ static void shift_mode_used(struct xpadneo_devdata *xdata)
 		xdata->profile_switched = true;
 }
 
+/* buttons that act together with the Xbox button */
+enum shift_button {
+	SHIFT_BUTTON_A,
+	SHIFT_BUTTON_B,
+	SHIFT_BUTTON_X,
+	SHIFT_BUTTON_Y,
+	SHIFT_BUTTON_SELECT,
+};
+
+/*
+ * hid-core passes on every usage of a variable field with each report, so a
+ * held button shows up again whenever something else in the report changes.
+ * Let each press act once, also if the button was held before the Xbox button.
+ *
+ * Returns whether the button has to act now.
+ */
+static bool shift_button_event(struct xpadneo_devdata *xdata, enum shift_button button,
+			       __s32 value)
+{
+	u8 mask = BIT(button);
+	bool handled = xdata->shift_handled & mask;
+
+	if (value)
+		xdata->shift_handled |= mask;
+	else
+		xdata->shift_handled &= ~mask;
+
+	return value && !handled;
+}
+
 static void switch_profile(struct xpadneo_devdata *xdata, const u8 profile, const bool emulated)
 {
 	if (xdata->profile != profile) {
@@ -245,6 +275,7 @@ static bool xbox_button_event(struct xpadneo_devdata *xdata, struct input_dev *i
 	}
 
 	xdata->shift_mode = true;
+	xdata->shift_handled = 0;
 	return false;
 }
 
@@ -457,26 +488,27 @@ int xpadneo_events_event(struct hid_device *hdev, struct hid_field *field,
 		if (!xdata->capabilities.hw_profiles) {
 			switch (usage->code) {
 			case BTN_A:
-				if (value == 1)
+				if (shift_button_event(xdata, SHIFT_BUTTON_A, value))
 					switch_profile(xdata, 0, true);
 				goto stop_processing;
 			case BTN_B:
-				if (value == 1)
+				if (shift_button_event(xdata, SHIFT_BUTTON_B, value))
 					switch_profile(xdata, 1, true);
 				goto stop_processing;
 			case BTN_X:
-				if (value == 1)
+				if (shift_button_event(xdata, SHIFT_BUTTON_X, value))
 					switch_profile(xdata, 2, true);
 				goto stop_processing;
 			case BTN_Y:
-				if (value == 1)
+				if (shift_button_event(xdata, SHIFT_BUTTON_Y, value))
 					switch_profile(xdata, 3, true);
 				goto stop_processing;
 			}
 		}
 		switch (usage->code) {
 		case BTN_SELECT:
-			if ((value == 1) && xpadneo_mouse_toggle(xdata))
+			if (shift_button_event(xdata, SHIFT_BUTTON_SELECT, value) &&
+			    xpadneo_mouse_toggle(xdata))
 				shift_mode_used(xdata);
 			goto stop_processing;
 		}
