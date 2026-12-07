@@ -52,6 +52,10 @@ files in `/sys/module/hid_xpadneo/parameters`:
   - Let's you disable initialization of a mouse device through xpadneo, thus disabling mouse mode.
   - '0' mouse device will be available
   - '1' mouse device will be absent
+- `enable_pid_spoof` (default 0)
+  - Pretend to be an Xbox 360 controller (045E:028E), as xpadneo did before
+  - '0' exposes the real controller IDs, which SDL2 2.28+ and Steam Input need to tell the models apart
+  - '1' spoofs all controllers, only needed for games with SDL2 older than 2.28
 - `debug_descriptor` (default 0)
   - Enable debug logging for HID descriptor parsing
 

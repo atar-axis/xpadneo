@@ -277,4 +277,7 @@ extern int xpadneo_events_input_configured(struct hid_device *, struct hid_input
 extern void xpadneo_events_init(struct xpadneo_devdata *);
 extern void xpadneo_events_remove(struct xpadneo_devdata *);
 
+/* module parameters */
+extern bool xpadneo_param_enable_pid_spoof(void);
+
 #endif

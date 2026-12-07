@@ -35,6 +35,17 @@ MODULE_SOFTDEP("pre: uhid");
 
 static DEFINE_IDA(xpadneo_core_device_id_allocator);
 
+static bool param_enable_pid_spoof;
+module_param_named(enable_pid_spoof, param_enable_pid_spoof, bool, 0444);
+MODULE_PARM_DESC(enable_pid_spoof,
+		 "(bool) Pretend to be an Xbox 360 controller (045E:028E) for SDL2 older than 2.28. "
+		 "0: use the real controller IDs (default), 1: spoof.");
+
+bool xpadneo_param_enable_pid_spoof(void)
+{
+	return param_enable_pid_spoof;
+}
+
 #ifndef USB_VENDOR_ID_MICROSOFT
 #define USB_VENDOR_ID_MICROSOFT 0x045e
 #endif
@@ -249,23 +260,31 @@ static int core_probe(struct hid_device *hdev, const struct hid_device_id *id)
 	 * Xbox Controller BLE mode:
 	 * 0xB20 wireless BLE mode
 	 *
-	 * TODO: We should find a better way of doing this so SDL2 could
-	 * still detect our driver as the correct model. Currently this
-	 * maps all controllers to the same model.
+	 * With enable_pid_spoof=1, all controllers are mapped to the same
+	 * model, so SDL2 cannot tell them apart.
 	 */
 	xdata->original_vendor = hdev->vendor;
 	xdata->original_product = hdev->product;
 	xdata->original_version = hdev->version;
-	hdev->vendor = USB_VENDOR_ID_MICROSOFT;
-	hdev->product = 0x028E;
-	hdev->version = 0x00001130;
 
-	if ((hdev->vendor != xdata->original_vendor) || (hdev->product != xdata->original_product))
-		hid_info(hdev,
-			 "pretending XB1S Windows wireless mode "
-			 "(changed VID from 0x%04X to 0x%04X, PID from 0x%04X to 0x%04X)\n",
-			 xdata->original_vendor, hdev->vendor, xdata->original_product,
-			 hdev->product);
+	/*
+	 * Spoofing is off by default: SDL2 2.28 and later, and Steam Input,
+	 * handle the real controller IDs and need them to tell the models
+	 * apart (for example the Elite paddles).
+	 */
+	if (param_enable_pid_spoof) {
+		hdev->vendor = USB_VENDOR_ID_MICROSOFT;
+		hdev->product = 0x028E;
+		hdev->version = 0x00001130;
+
+		if ((hdev->vendor != xdata->original_vendor) ||
+		    (hdev->product != xdata->original_product))
+			hid_info(hdev,
+				 "pretending XB1S Windows wireless mode "
+				 "(changed VID from 0x%04X to 0x%04X, PID from 0x%04X to 0x%04X)\n",
+				 xdata->original_vendor, hdev->vendor, xdata->original_product,
+				 hdev->product);
+	}
 
 	ret = hid_parse(hdev);
 	if (ret) {
