@@ -139,6 +139,11 @@ run into such problems, please report a bug. For the time being, uninstall xpadn
 udev rules. Unloading alone is not enough: the udev rules take a supported controller away from other drivers even
 while xpadneo is not loaded.
 
+xpadneo cannot turn a controller off, and it cannot keep it from reconnecting after the computer closed the Bluetooth
+connection: The command for this only exists in the GIP protocol. See
+[Troubleshooting](https://atar-axis.github.io/xpadneo/#gamepad-cannot-be-turned-off-by-software-and-reconnects) for what
+you can do instead.
+
 
 ### Xbox One S Wireless Controller
 
