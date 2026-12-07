@@ -26,7 +26,8 @@ MODULE_PARM_DESC(quirks,
 		 ", reversed motor masking = " __stringify(XPADNEO_QUIRK_REVERSE_MASK)
 		 ", swapped motor masking = " __stringify(XPADNEO_QUIRK_SWAPPED_MASK)
 		 ", apply no heuristics = " __stringify(XPADNEO_QUIRK_NO_HEURISTICS)
-		 ", no main rumble = " __stringify(XPADNEO_QUIRK_NO_MAIN_RUMBLE));
+		 ", no main rumble = " __stringify(XPADNEO_QUIRK_NO_MAIN_RUMBLE)
+		 ", swap X and Y = " __stringify(XPADNEO_QUIRK_SWAP_XY));
 
 #define DEVICE_NAME_QUIRK(n, f) \
 	{ .name_match = (n), .name_len = sizeof(n) - 1, .flags = (f) }

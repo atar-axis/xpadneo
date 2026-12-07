@@ -42,6 +42,7 @@ files in `/sys/module/hid_xpadneo/parameters`:
     - `512` to avoid having your controller misdetected by heuristics (please report a bug)
     - `1024` if your controller has no main rumble motors (combine with `2` if it has no motors
       at all, use `-1026` to re-enable the motors of a controller wrongly detected without them)
+    - `2048` if the X and Y buttons of your controller are swapped (set automatically for the 8BitDo M30)
 - `disable_shift_mode` (default 1)
   - Let's you disable Xbox logo button shift behavior
   - '0' Xbox logo button will be used as shift
