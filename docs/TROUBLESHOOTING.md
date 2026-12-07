@@ -231,6 +231,29 @@ not pairing with Bluez. There are some specific workarounds:
   controller driver is used instead of xpadneo.
 
 
+### Gamepad Cannot Be Turned Off by Software and Reconnects
+
+Closing the Bluetooth connection from the computer, e.g. with `bluetoothctl disconnect`, does not turn an Xbox
+controller off. The controller stays switched on and tries to connect again. With an Xbox One S controller (model
+1708), it was reported to reconnect immediately, which also wakes up a suspended system if the Bluetooth adapter is
+allowed to do that.
+
+xpadneo cannot change this. It is a HID driver and neither sees nor controls the Bluetooth connection. The controllers
+do have a command to power them off, but only in the GIP protocol, which they use with a USB cable or the wireless
+dongle, and not via Bluetooth.
+
+The controller turns off
+
+- if you hold the Xbox logo button for about six seconds, or
+- by itself after 15 minutes without input.
+
+If the controller wakes up your system from suspend, disable the wake-up capability of the Bluetooth adapter.
+
+Reference:
+
+* https://github.com/atar-axis/xpadneo/issues/540
+
+
 ### Gamepad Battery Is Missing in sysfs
 
 xpadneo registers a battery as `/sys/class/power_supply/xpadneo_battery_*` once the controller sends its battery level
