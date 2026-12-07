@@ -120,6 +120,11 @@ int xpadneo_mouse_event(struct xpadneo_devdata *xdata, struct hid_usage *usage, 
 			xdata->mouse_state.wheel_y =
 			    rescale_axis(value - 32768, XPADNEO_MOUSE_MOVEMENT_DEADZONE);
 			return 1;
+		/*
+		 * The triggers are crossed on purpose: the right trigger sends the
+		 * left mouse button, so the hand that clicks does not move the
+		 * pointer.
+		 */
 		case ABS_RZ:
 			/* TODO: Implement haptic feedback */
 			if (xdata->mouse_state.analog_button.left
