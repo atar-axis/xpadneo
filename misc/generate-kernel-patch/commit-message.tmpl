@@ -1,0 +1,14 @@
+HID: xpadneo: Add driver for Xbox wireless controllers
+
+Integrate the xpadneo driver into the kernel tree, generated from
+xpadneo {xpadneo_version}.
+
+It supports Xbox wireless controllers which use the HID protocol,
+usually via Bluetooth: Xbox One S, Xbox Series X|S, Xbox Elite Series 2,
+and compatible controllers. This includes rumble, trigger rumble,
+battery reporting, and profile switching.
+
+Keep hid-microsoft from claiming these controllers when xpadneo is
+enabled.
+
+Link: https://github.com/atar-axis/xpadneo

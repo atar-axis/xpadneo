@@ -133,3 +133,11 @@ Please provide feedback if you see problems or missing features.
 Package maintainers **SHOULD NOT** use `install.sh` or its sibling scripts
 to maintain the installation. But you may use the contents of it as a guide
 for your package installation script.
+
+
+### Kernel Integration
+
+Distributions shipping their own kernel can build xpadneo into the kernel
+instead of using DKMS. See
+[Kernel Patch Generator](https://atar-axis.github.io/xpadneo/KERNEL_PATCH_GENERATOR.html)
+for generating a kernel patch and the matching udev rules.

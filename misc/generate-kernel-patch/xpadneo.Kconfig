@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config HID_XPADNEO
+	tristate "Xbox Wireless Controller support (xpadneo)"
+	select CRC16
+	select POWER_SUPPLY
+	help
+	  Support for Xbox wireless controllers which use the HID protocol,
+	  usually via Bluetooth: Xbox One S, Xbox Series X|S, Xbox Elite
+	  Series 2, and compatible controllers. This includes rumble, trigger
+	  rumble, battery reporting, and profile switching.
+
+	  Controllers which use the GIP protocol, as most do with a USB cable
+	  or the Xbox wireless dongle, are not supported by this driver.
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called hid-xpadneo.
