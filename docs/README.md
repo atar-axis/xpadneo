@@ -332,12 +332,15 @@ The driver can switch to emulating a mouse (and limited keyboard) on all support
 
 - Left stick moves the mouse pointer
 - Right stick can be used as a scrolling wheel/ball
-- Triggers for left and right mouse button
+- Right trigger for the left mouse button and left trigger for the right mouse button, so the hand that clicks is not
+  the hand that moves the pointer
+- Y for the middle mouse button
 - Shoulder buttons for back and forward button
 - D-pad for cursor movement
-- Menu to show on-screen keyboard (untested, we send `KEY_ONSCREEN_KEYBOARD` on the consumer device)
+- X to show on-screen keyboard (untested, we send `KEY_ONSCREEN_KEYBOARD` on the consumer device)
 - A for <key>Enter</key>
 - B for <key>Escape</key>
+- View, Menu, and Share send the additional mouse buttons `BTN_BACK`, `BTN_FORWARD`, and `BTN_TASK`
 
 **Important:** The mouse profile won't work if you disabled the shift-mode of the Xbox logo button (module parameter
 `disable_shift_mode`). If you set the new `disable_mouse` module parameter to `1`, xpadneo will no longer register a
