@@ -111,7 +111,13 @@ Please describe how it is failing below in the next sections.
 
 <!-- Paste the output below the line prepended with # -->
 ```console
-# dmesg -H | egrep -i 'bt|bluetooth|hci|l2cap|att|xbox|045e|hid|input|xpadneo' | tee xpadneo-dmesg.txt
+# dmesg -H | egrep -i 'bt|bluetooth|hci|l2cap|att|xbox|045e|hid|input|xpadneo|module|lockdown|secure' | tee xpadneo-dmesg.txt
+
+```
+
+<!-- If you installed xpadneo via DKMS, paste the output below the line prepended with # -->
+```console
+# dkms status
 
 ```
 
