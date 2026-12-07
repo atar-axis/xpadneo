@@ -319,7 +319,7 @@ def run_patch_generation(kernel_repo_path, xpadneo_repo_path, kernel_ref, out_di
         # Create commit and export patch
         run_command(["git", "commit", "--signoff", "-F", str(commit_msg_file)], cwd=kernel_worktree, capture=False)
         patch_content = run_command(["git", "format-patch", "-1", "HEAD", "--stdout"], cwd=kernel_worktree)
-        patch_file.write_text(patch_content)
+        patch_file.write_text(patch_content + "\n")
 
         if not patch_content:
             error("Failed to generate patch with 'git format-patch'.")
