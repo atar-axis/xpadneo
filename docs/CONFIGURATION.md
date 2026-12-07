@@ -42,16 +42,21 @@ files in `/sys/module/hid_xpadneo/parameters`:
     - `512` to avoid having your controller misdetected by heuristics (please report a bug)
     - `1024` if your controller has no main rumble motors (combine with `2` if it has no motors
       at all, use `-1026` to re-enable the motors of a controller wrongly detected without them)
-- `disable_shift_mode` (default 0)
+    - `2048` if the X and Y buttons of your controller are swapped (set automatically for the 8BitDo M30)
+- `disable_shift_mode` (default 1)
   - Let's you disable Xbox logo button shift behavior
   - '0' Xbox logo button will be used as shift
-  - '1' will pass through the Xbox logo button
+  - '1' will pass through the Xbox logo button (default: shift mode breaks the Steam quick access menu shortcuts)
   - The contact of this button chatters, so xpadneo debounces it in both modes: its release is sent about 60 ms
     late (in shift mode, this is the click that is sent on release)
 - `disable_mouse` (default 0)
   - Let's you disable initialization of a mouse device through xpadneo, thus disabling mouse mode.
   - '0' mouse device will be available
   - '1' mouse device will be absent
+- `enable_pid_spoof` (default 0)
+  - Pretend to be an Xbox 360 controller (045E:028E), as xpadneo did before
+  - '0' exposes the real controller IDs, which SDL2 2.28+ and Steam Input need to tell the models apart
+  - '1' spoofs all controllers, only needed for games with SDL2 older than 2.28
 - `debug_descriptor` (default 0)
   - Enable debug logging for HID descriptor parsing
 

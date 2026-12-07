@@ -172,11 +172,11 @@ MODULE_PARM_DESC(disable_deadzones,
 		 "(bool) Disable dead zone handling for raw processing by Wine/Proton, confuses joydev. "
 		 "0: disable, 1: enable.");
 
-static bool param_disable_shift_mode;
+static bool param_disable_shift_mode = true;
 module_param_named(disable_shift_mode, param_disable_shift_mode, bool, 0644);
 MODULE_PARM_DESC(disable_shift_mode,
 		 "(bool) Disable use Xbox logo button as shift. Will prohibit profile switching when enabled. "
-		 "0: disable, 1: enable.");
+		 "0: disable, 1: enable (default).");
 
 /* the Xbox button was used as a shift key, so its release must not send a press */
 static void shift_mode_used(struct xpadneo_devdata *xdata)
@@ -408,6 +408,10 @@ int xpadneo_events_raw_event(struct hid_device *hdev, struct hid_report *report,
 		data[14] = SWAP_BITS(data[14], 0, 1);
 		data[14] = SWAP_BITS(data[14], 2, 3);
 	}
+
+	/* swap button X with Y for controllers with the X and Y labels swapped */
+	if ((xdata->quirks & XPADNEO_QUIRK_SWAP_XY) && report->id == 1 && reportsize >= 15)
+		data[14] = SWAP_BITS(data[14], 2, 3);
 
 	/* XBE2: track the current controller settings */
 	if (report->id == 1 && reportsize >= 20) {

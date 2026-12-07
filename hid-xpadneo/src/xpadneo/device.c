@@ -11,6 +11,10 @@
 
 #include "xpadneo.h"
 
+#ifndef USB_VENDOR_ID_MICROSOFT
+#define USB_VENDOR_ID_MICROSOFT 0x045e
+#endif
+
 int xpadneo_device_output_report(struct hid_device *hdev, __u8 *buf, size_t len, bool uses_hogp)
 {
 	struct xpadneo_rumble_report *r = (struct xpadneo_rumble_report *)buf;
@@ -140,6 +144,100 @@ static void fixup_xbe2_paddles(struct hid_device *hdev, __u8 *rdesc, unsigned in
 	memcpy(rdesc + XBE2_PADDLES_OFFSET, split, sizeof(split));
 }
 
+/*
+ * Third-party controllers in Xbox Bluetooth mode which identify as the Xbox
+ * One S (045E:02E0). The genuine controller reports "Xbox Wireless
+ * Controller", which is why it is not listed here.
+ */
+static const char * const third_party_02e0_names[] = {
+	"8BitDo Pro 2",
+	"8BitDo SN30 Pro+",
+	"8Bitdo SN30 Pro",
+	"8Bitdo SF30 Pro",
+	"8BitDo Zero 2 gamepad",
+	"8BitDo M30 gamepad",
+	"GuliKit Controller XW",
+};
+
+/* GameSir controllers which name themselves "Xbox Wireless Controller" */
+static const char * const gamesir_02e0_ouis[] = {
+	"A0:5A:5D",
+	"E4:17:D8",
+};
+
+/* GuliKit Controller XW revisions with rumble quirks in the quirks table */
+static const char * const gulikit_known_ouis[] = {
+	"98:B6:EA",
+	"98:B6:EC",
+};
+
+static bool match_oui(const char *uniq, const char * const *ouis, size_t count)
+{
+	for (size_t i = 0; i < count; i++)
+		if (strncasecmp(ouis[i], uniq, 8) == 0)
+			return true;
+	return false;
+}
+
+/*
+ * SDL3's HIDAPI Xbox One driver claims 045E:02E0 over Bluetooth and applies
+ * a mapping made for the genuine Xbox One S, which has no Guide button on
+ * the gamepad. The third-party controllers above do, so their Guide, left
+ * stick and right stick buttons end up shifted. Identify them, and the Xbox
+ * One S in all its Bluetooth modes, as the Xbox One 1697 (0x02DD): it was
+ * USB-only, so SDL has no Bluetooth mapping for it, falls back to evdev and
+ * maps the buttons by their key codes. Steam still sees an Xbox One
+ * controller.
+ *
+ * This is separate from enable_pid_spoof, which spoofs every controller as
+ * an Xbox 360 controller and leaves this alone.
+ */
+static void fixup_xbox_one_identity(struct xpadneo_devdata *xdata)
+{
+	struct hid_device *hdev = xdata->hdev;
+	bool third_party = false;
+
+	if (xpadneo_param_enable_pid_spoof() || hdev->bus != BUS_BLUETOOTH ||
+	    xdata->original_vendor != USB_VENDOR_ID_MICROSOFT)
+		return;
+
+	if (xdata->original_product == 0x02E0) {
+		if (match_oui(hdev->uniq, gamesir_02e0_ouis, ARRAY_SIZE(gamesir_02e0_ouis))) {
+			hid_notice(hdev, "GameSir controller detected\n");
+			third_party = true;
+		}
+
+		for (size_t i = 0; i < ARRAY_SIZE(third_party_02e0_names); i++) {
+			if (strcmp(hdev->name, third_party_02e0_names[i]) == 0) {
+				hid_notice(hdev, "%s detected\n", hdev->name);
+				third_party = true;
+				break;
+			}
+		}
+
+		/* the X and Y buttons of the 8BitDo M30 are labelled the other way around */
+		if (strcmp(hdev->name, "8BitDo M30 gamepad") == 0)
+			xdata->quirks |= XPADNEO_QUIRK_SWAP_XY;
+
+		/*
+		 * Revisions not in the quirks table: without NO_PULSE, the
+		 * welcome rumble leaves the motors running, so treat them as
+		 * simple clones.
+		 */
+		if (strcmp(hdev->name, "GuliKit Controller XW") == 0 &&
+		    !match_oui(hdev->uniq, gulikit_known_ouis, ARRAY_SIZE(gulikit_known_ouis)))
+			xdata->quirks |= XPADNEO_QUIRK_SIMPLE_CLONE;
+
+		if (third_party)
+			strscpy(hdev->name, "Xbox Wireless Controller", sizeof(hdev->name));
+	} else if (xdata->original_product != 0x02FD && xdata->original_product != 0x0B20) {
+		return;
+	}
+
+	hid_notice(hdev, "identifying as Xbox One 1697 (0x02DD) to keep SDL HIDAPI from remapping\n");
+	hdev->product = 0x02DD;
+}
+
 const __u8 *xpadneo_device_report_fixup(struct hid_device *hdev, __u8 *rdesc, unsigned int *rsize)
 {
 	struct xpadneo_devdata *xdata = hid_get_drvdata(hdev);
@@ -154,6 +252,15 @@ const __u8 *xpadneo_device_report_fixup(struct hid_device *hdev, __u8 *rdesc, un
 	if (*rsize >= 2 && rdesc[*rsize - 2] == 0xC0 && rdesc[*rsize - 1] == 0x00) {
 		hid_notice(hdev, "fixing up report descriptor size\n");
 		*rsize -= 1;
+	} else if (*rsize >= 2 && rdesc[*rsize - 2] == 0x00 && rdesc[*rsize - 1] == 0xC0) {
+		/*
+		 * Elite Series 2 (0x0B05) on old firmware writes a NUL where the
+		 * first of the two closing End Collection items belongs. Both
+		 * bytes are needed to close the open collections, so replace the
+		 * NUL instead of shrinking the descriptor.
+		 */
+		hid_notice(hdev, "fixing up report descriptor NUL before end collection\n");
+		rdesc[*rsize - 2] = 0xC0;
 	}
 
 	/*
@@ -297,6 +404,7 @@ const __u8 *xpadneo_device_report_fixup(struct hid_device *hdev, __u8 *rdesc, un
 	}
 
 	fixup_xbe2_paddles(hdev, rdesc, *rsize);
+	fixup_xbox_one_identity(xdata);
 
 	return rdesc;
 }

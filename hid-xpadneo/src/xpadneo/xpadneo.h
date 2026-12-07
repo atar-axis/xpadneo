@@ -40,6 +40,7 @@
 #define XPADNEO_QUIRK_SWAPPED_MASK      256
 #define XPADNEO_QUIRK_NO_HEURISTICS     512
 #define XPADNEO_QUIRK_NO_MAIN_RUMBLE    1024
+#define XPADNEO_QUIRK_SWAP_XY           2048
 
 /* reserved quirk bits */
 #define XPADNEO_QUIRK_RESERVED (XPADNEO_QUIRK_RESERVED_8|XPADNEO_QUIRK_RESERVED_64)
@@ -276,5 +277,8 @@ extern int xpadneo_events_event(struct hid_device *, struct hid_field *, struct 
 extern int xpadneo_events_input_configured(struct hid_device *, struct hid_input *);
 extern void xpadneo_events_init(struct xpadneo_devdata *);
 extern void xpadneo_events_remove(struct xpadneo_devdata *);
+
+/* module parameters */
+extern bool xpadneo_param_enable_pid_spoof(void);
 
 #endif
