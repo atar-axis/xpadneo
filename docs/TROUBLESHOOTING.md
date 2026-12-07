@@ -71,6 +71,10 @@ Some chip sets may need additional driver firmware to work correctly. Try instal
 
 See below, if this happens since a firmware upgrade of the controller.
 
+The chip set can also affect rumble while input works fine: With one adapter, rumble was reported to lag behind and to
+keep running after the game had stopped it, and another adapter fixed this in the same setup. See
+[BT Dongles](https://atar-axis.github.io/xpadneo/#bt-dongles) for adapters tested by users.
+
 
 #### Gamepad Connects and Immediately Disconnects since Firmware Upgrade
 
