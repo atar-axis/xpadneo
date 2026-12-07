@@ -299,16 +299,17 @@ static void rumble_test(char *which, const struct xpadneo_devdata *xdata,
 	 * XPADNEO_QUIRK_NO_PULSE:
 	 * The controller doesn't support timing parameters of the rumble command, so we manually
 	 * stop the motors.
+	 *
+	 * Zero all magnitudes, not just those of the motors under test: the packet still carries
+	 * the welcome magnitudes of the other motors, and clones that ignore the enable mask keep
+	 * every motor with a non-zero magnitude running. Controllers that honour the mask only
+	 * update the enabled motors anyway.
 	 */
 	if (xdata->quirks & XPADNEO_QUIRK_NO_PULSE) {
-		if (enabled & XBOX_RUMBLE_WEAK)
-			pck->data.magnitude_weak = 0;
-		if (enabled & XBOX_RUMBLE_STRONG)
-			pck->data.magnitude_strong = 0;
-		if (enabled & XBOX_RUMBLE_RIGHT)
-			pck->data.magnitude_right = 0;
-		if (enabled & XBOX_RUMBLE_LEFT)
-			pck->data.magnitude_left = 0;
+		pck->data.magnitude_weak = 0;
+		pck->data.magnitude_strong = 0;
+		pck->data.magnitude_right = 0;
+		pck->data.magnitude_left = 0;
 		xpadneo_device_output_report(xdata->hdev, (u8 *)pck, sizeof(*pck), xdata->uses_hogp
 					     && !param_force_disable_hogp);
 	}
