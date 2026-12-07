@@ -292,7 +292,12 @@ static int core_probe(struct hid_device *hdev, const struct hid_device_id *id)
 		goto err_release_id;
 	}
 
-	ret = hid_hw_start(hdev, HID_CONNECT_DEFAULT);
+	/*
+	 * Expose the controller through our input devices only, without a
+	 * hidraw node: user space reading hidraw (SDL HIDAPI, Steam) would
+	 * bypass the fixups of xpadneo and see the unfixed reports.
+	 */
+	ret = hid_hw_start(hdev, HID_CONNECT_HIDINPUT | HID_CONNECT_HIDDEV | HID_CONNECT_FF);
 	if (ret) {
 		hid_err(hdev, "hw start failed\n");
 		goto err_release_id;
