@@ -172,11 +172,11 @@ MODULE_PARM_DESC(disable_deadzones,
 		 "(bool) Disable dead zone handling for raw processing by Wine/Proton, confuses joydev. "
 		 "0: disable, 1: enable.");
 
-static bool param_disable_shift_mode;
+static bool param_disable_shift_mode = true;
 module_param_named(disable_shift_mode, param_disable_shift_mode, bool, 0644);
 MODULE_PARM_DESC(disable_shift_mode,
 		 "(bool) Disable use Xbox logo button as shift. Will prohibit profile switching when enabled. "
-		 "0: disable, 1: enable.");
+		 "0: disable, 1: enable (default).");
 
 /* the Xbox button was used as a shift key, so its release must not send a press */
 static void shift_mode_used(struct xpadneo_devdata *xdata)
