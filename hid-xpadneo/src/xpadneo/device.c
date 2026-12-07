@@ -154,6 +154,15 @@ const __u8 *xpadneo_device_report_fixup(struct hid_device *hdev, __u8 *rdesc, un
 	if (*rsize >= 2 && rdesc[*rsize - 2] == 0xC0 && rdesc[*rsize - 1] == 0x00) {
 		hid_notice(hdev, "fixing up report descriptor size\n");
 		*rsize -= 1;
+	} else if (*rsize >= 2 && rdesc[*rsize - 2] == 0x00 && rdesc[*rsize - 1] == 0xC0) {
+		/*
+		 * Elite Series 2 (0x0B05) on old firmware writes a NUL where the
+		 * first of the two closing End Collection items belongs. Both
+		 * bytes are needed to close the open collections, so replace the
+		 * NUL instead of shrinking the descriptor.
+		 */
+		hid_notice(hdev, "fixing up report descriptor NUL before end collection\n");
+		rdesc[*rsize - 2] = 0xC0;
 	}
 
 	/*
