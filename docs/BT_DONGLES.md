@@ -81,7 +81,10 @@ If `btmgmt` command is not available, try `bluetoothctl mgmt.info` instead.
   * Performance:
     * Re-Connection Problems
     * Reliable once connected
-  * Reported by @ugly95 [here](https://github.com/atar-axis/xpadneo/issues/76#issuecomment-462532230)
+    * No rumble lag with an Xbox Elite Series 2 controller in a setup where the BCM20702A0 adapter (see Broadcom) had
+      it (xpadneo v0.9.5, Ubuntu 22.04, Bluetooth headphones on the same adapter, adapter identified by product
+      name only)
+  * Reported by @ugly95 [here](https://github.com/atar-axis/xpadneo/issues/76#issuecomment-462532230), rumble reported by @Aerodin [here](https://github.com/atar-axis/xpadneo/issues/398)
 * [MIATONE Bluetooth Adapter Bluetooth CSR 4.0](https://www.amazon.com/gp/product/B00M1ATR4C/)
   * Chip set: CSR 8510
   * `ID 0a12:0001 Cambridge Silicon Radio, Ltd Bluetooth Dongle (HCI mode)`
@@ -126,7 +129,10 @@ If `btmgmt` command is not available, try `bluetoothctl mgmt.info` instead.
   * Performance:
     * Connection flawless
     * Sometimes laggy in games
-  * Reported by @ugly95 [here](https://github.com/atar-axis/xpadneo/issues/93#issuecomment-481065171) and [here](https://github.com/atar-axis/xpadneo/issues/76#issuecomment-464397584)
+    * Input works fine but rumble lags behind: it keeps running after the game stopped it, and the delay grows while
+      playing (Xbox Elite Series 2 controller, xpadneo v0.9.5, Ubuntu 22.04, Bluetooth headphones on the same adapter,
+      adapter identified by product name only)
+  * Reported by @ugly95 [here](https://github.com/atar-axis/xpadneo/issues/93#issuecomment-481065171) and [here](https://github.com/atar-axis/xpadneo/issues/76#issuecomment-464397584), rumble lag reported by @Aerodin [here](https://github.com/atar-axis/xpadneo/issues/398)
 * [Targus BT 4.0 USB adapter](https://www.targus.com/au/acb75au)
   * Chip set: BCM20702A0
   * `ID 0a5c:21e8 Broadcom Corp. BCM20702A0 Bluetooth 4.0`
