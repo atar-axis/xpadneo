@@ -234,6 +234,18 @@ static int core_probe(struct hid_device *hdev, const struct hid_device_id *id)
 	 * Xbox Controller BLE mode:
 	 * 0xB20 wireless BLE mode
 	 *
+	 * Xbox 360:
+	 * 0x28E USB mode
+	 *
+	 * Controllers with paddles pretend to be the Elite Series 2 in USB
+	 * mode: User space knows it as a controller with paddles, and the
+	 * mapping databases have no Linux entry for it on the Bluetooth bus
+	 * which would override our key codes. All other controllers pretend
+	 * to be an Xbox 360 controller, so user space does not offer paddles
+	 * which they do not have. The identity is chosen after parsing the
+	 * report descriptor, which tells whether there are paddles, and
+	 * before HID copies it to the input devices.
+	 *
 	 * TODO: We should find a better way of doing this so SDL2 could
 	 * still detect our driver as the correct model. Currently this
 	 * maps all controllers to the same model.
@@ -241,16 +253,6 @@ static int core_probe(struct hid_device *hdev, const struct hid_device_id *id)
 	xdata->original_vendor = hdev->vendor;
 	xdata->original_product = hdev->product;
 	xdata->original_version = hdev->version;
-	hdev->vendor = USB_VENDOR_ID_MICROSOFT;
-	hdev->product = 0x028E;
-	hdev->version = 0x00001130;
-
-	if ((hdev->vendor != xdata->original_vendor) || (hdev->product != xdata->original_product))
-		hid_info(hdev,
-			 "pretending XB1S Windows wireless mode "
-			 "(changed VID from 0x%04X to 0x%04X, PID from 0x%04X to 0x%04X)\n",
-			 xdata->original_vendor, hdev->vendor, xdata->original_product,
-			 hdev->product);
 
 	ret = hid_parse(hdev);
 	if (ret) {
@@ -259,6 +261,18 @@ static int core_probe(struct hid_device *hdev, const struct hid_device_id *id)
 	}
 
 	xpadneo_mappings_detect(xdata);
+
+	hdev->vendor = USB_VENDOR_ID_MICROSOFT;
+	hdev->product = xdata->capabilities.paddles ? 0x0B00 : 0x028E;
+	hdev->version = 0x00001130;
+
+	if ((hdev->vendor != xdata->original_vendor) || (hdev->product != xdata->original_product))
+		hid_info(hdev,
+			 "pretending %s USB mode "
+			 "(changed VID from 0x%04X to 0x%04X, PID from 0x%04X to 0x%04X)\n",
+			 xdata->capabilities.paddles ? "Xbox Elite Series 2" : "Xbox 360",
+			 xdata->original_vendor, hdev->vendor, xdata->original_product,
+			 hdev->product);
 
 	ret = hid_hw_start(hdev, HID_CONNECT_DEFAULT);
 	if (ret) {

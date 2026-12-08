@@ -2,10 +2,15 @@
 
 ## SDL Mapping
 
-We fixed the following problem by pretending we are in Windows wireless mode
-by faking the *input device PID* to `0x02E0`. The original PID `0x02FD`
-triggers several unwanted fixups at multiple layers, i.e. SDL or the HTML5
-game controller API. The following paragraphs document the originally
+We fixed the following problem by faking the *input device PID*: The driver
+reports controllers with paddles as `045E:0B00`, which is the Elite Series 2
+in USB mode. SDL knows this model as a controller with paddles, and neither
+SDL nor the community `gamecontrollerdb` has a Linux mapping for it on the
+Bluetooth bus, so SDL maps the buttons by their key codes. All other
+controllers are reported as `045E:028E`, an Xbox 360 controller, so they do
+not show paddles which they do not have. The original PIDs, like
+`0x02FD`, trigger several unwanted fixups at multiple layers, i.e. SDL or the
+HTML5 game controller API. The following paragraphs document the originally
 wrong behavior observed and we clearly don't want our fixed mappings to be
 "fixed" again by layers detected a seemingly wrong button mapping:
 
