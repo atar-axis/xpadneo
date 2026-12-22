@@ -268,6 +268,7 @@ extern void xpadneo_quirks_init(struct xpadneo_devdata *);
 extern void xpadneo_quirks_remove(struct xpadneo_devdata *);
 
 /* driver usage mappings */
+extern void xpadneo_mappings_detect(struct xpadneo_devdata *);
 extern int xpadneo_mappings_input(struct hid_device *, struct hid_input *,
 				  struct hid_field *, struct hid_usage *, unsigned long **, int *);
 

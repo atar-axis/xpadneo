@@ -122,6 +122,32 @@ static bool is_split_paddles(const struct hid_field *field)
 	return true;
 }
 
+/*
+ * Detect the paddles from the parsed report descriptor before HID connects the input devices,
+ * so the probe can already take them into account, e.g. for the identity of the device.
+ */
+void xpadneo_mappings_detect(struct xpadneo_devdata *xdata)
+{
+	struct hid_report_enum *report_enum = &xdata->hdev->report_enum[HID_INPUT_REPORT];
+	struct hid_report *report;
+
+	list_for_each_entry(report, &report_enum->report_list, list) {
+		for (unsigned int i = 0; i < report->maxfield; i++) {
+			struct hid_field *field = report->field[i];
+
+			if (is_split_paddles(field))
+				xdata->capabilities.paddles = true;
+
+			for (unsigned int j = 0; j < field->maxusage; j++)
+				if (field->usage[j].hid == 0xC0081)
+					xdata->capabilities.paddles = true;
+		}
+	}
+
+	if (xdata->capabilities.paddles)
+		hid_info(xdata->hdev, "paddles detected\n");
+}
+
 #define map_usage_clear(ev) \
 	hid_map_usage_clear(hi, usage, bit, max, (ev).event_type, (ev).input_code)
 int xpadneo_mappings_input(struct hid_device *hdev, struct hid_input *hi,
@@ -147,25 +173,15 @@ int xpadneo_mappings_input(struct hid_device *hdev, struct hid_input *hi,
 	}
 
 	if (is_split_paddles(field)) {
-		if (!xdata->capabilities.paddles)
-			hid_info(hdev, "paddles detected\n");
-		xdata->capabilities.paddles = true;
 		hid_map_usage_clear(hi, usage, bit, max, EV_KEY,
 				    split_paddle_codes[usage->hid - 0x90015]);
 		return MAP_STATIC;
 	}
 
-	switch (usage->hid) {
-	case 0xC0081:
-		if (!xdata->capabilities.paddles)
-			hid_info(hdev, "paddles detected\n");
-		xdata->capabilities.paddles = true;
-		break;
-	case 0xC0085:
+	if (usage->hid == 0xC0085) {
 		if (!xdata->capabilities.hw_profiles)
 			hid_info(hdev, "mapping profiles detected\n");
 		xdata->capabilities.hw_profiles = true;
-		break;
 	}
 
 	for (i = 0; i < ARRAY_SIZE(usage_maps); i++) {
