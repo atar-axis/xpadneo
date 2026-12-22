@@ -282,9 +282,7 @@ static int core_probe(struct hid_device *hdev, const struct hid_device_id *id)
 		goto err_uninit_mouse;
 	}
 
-	ret = xpadneo_rumble_init(hdev);
-	if (ret)
-		hid_err(hdev, "could not initialize rumble, continuing anyway\n");
+	xpadneo_rumble_start(xdata);
 
 	xpadneo_mouse_init_timer(xdata);
 

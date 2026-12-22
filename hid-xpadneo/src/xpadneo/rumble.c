@@ -369,9 +369,13 @@ static void rumble_welcome_worker(struct work_struct *work)
 	xpadneo_rumble_streaming_set(xdata, true);
 }
 
-int xpadneo_rumble_init(struct hid_device *hdev)
+/*
+ * Set up the force feedback device before HID registers the gamepad: Once registered, clients can
+ * open it, and a client which comes too early would not see force feedback otherwise.
+ */
+int xpadneo_rumble_init(struct xpadneo_devdata *xdata)
 {
-	struct xpadneo_devdata *xdata = hid_get_drvdata(hdev);
+	struct hid_device *hdev = xdata->hdev;
 	struct input_dev *gamepad = xdata->gamepad.idev;
 	int ret;
 
@@ -408,6 +412,19 @@ int xpadneo_rumble_init(struct hid_device *hdev)
 	if (!xdata->capabilities.main_rumble && !xdata->capabilities.trigger_rumble)
 		hid_info(hdev, "no rumble motors announced\n");
 
+	return 0;
+}
+
+/*
+ * Start rumble after the controller is fully set up, the welcome rumble must not send reports
+ * while HID still connects the controller.
+ */
+void xpadneo_rumble_start(struct xpadneo_devdata *xdata)
+{
+	/* rumble streaming stays disabled if the force feedback device could not be set up */
+	if (!xdata->gamepad.idev->ff)
+		return;
+
 	/*
 	 * Controllers without motors still accept rumble reports, so keep the force feedback
 	 * device for games that expect one, but there is nothing to feel in a welcome rumble.
@@ -418,8 +435,6 @@ int xpadneo_rumble_init(struct hid_device *hdev)
 	else
 		/* publish readiness once all rumble state is initialized */
 		xpadneo_rumble_streaming_set(xdata, true);
-
-	return 0;
 }
 
 int xpadneo_rumble_init_workqueue(void)
