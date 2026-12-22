@@ -68,7 +68,7 @@ static const struct {
 	{ 0x045E, 0x0B13, 0x00000023 },	/* T4 Nova Lite, classic firmware 0.23 */
 };
 
-int xpadneo_quirks_init(struct xpadneo_devdata *xdata)
+void xpadneo_quirks_init(struct xpadneo_devdata *xdata)
 {
 	struct hid_device *hdev = xdata->hdev;
 	struct input_dev *gamepad = xdata->gamepad.idev;
@@ -93,9 +93,10 @@ int xpadneo_quirks_init(struct xpadneo_devdata *xdata)
 	kernel_param_lock(THIS_MODULE);
 	/* an empty unique ID would match every argument */
 	for (int i = 0; gamepad->uniq && gamepad->uniq[0] && (i < param_quirks.nargs); i++) {
-		const char *arg = param_quirks.args[i];
+		const char *arg = param_quirks.args[i], *quirks_arg;
 		size_t uniq_len = strnlen(gamepad->uniq, 18);
 		size_t arg_len = strnlen(arg, 128);
+		u32 quirks;
 
 		/* check if the argument is long enough to fetch uniq + a suffix */
 		if (arg_len <= uniq_len) {
@@ -115,23 +116,19 @@ int xpadneo_quirks_init(struct xpadneo_devdata *xdata)
 			continue;
 		}
 
-		do {
-			const char *quirks_arg = arg + uniq_len + 1;
-			u32 quirks = 0;
-			int ret = kstrtou32(quirks_arg, 0, &quirks);
+		quirks_arg = arg + uniq_len + 1;
+		if (kstrtou32(quirks_arg, 0, &quirks)) {
+			hid_warn(hdev, "quirks parameter '%s' ignored: invalid quirks '%s'\n",
+				 arg, quirks_arg);
+			continue;
+		}
 
-			if (ret) {
-				hid_err(hdev, "quirks override invalid: %s\n", quirks_arg);
-				kernel_param_unlock(THIS_MODULE);
-				return -EINVAL;
-			} else if (arg[uniq_len] == ':') {
-				quirks_override = quirks;
-			} else if (arg[uniq_len] == '-') {
-				quirks_unset = quirks;
-			} else {
-				quirks_set = quirks;
-			}
-		} while (0);
+		if (arg[uniq_len] == ':')
+			quirks_override = quirks;
+		else if (arg[uniq_len] == '-')
+			quirks_unset = quirks;
+		else
+			quirks_set = quirks;
 
 		break;
 	}
@@ -203,8 +200,6 @@ int xpadneo_quirks_init(struct xpadneo_devdata *xdata)
 
 	if (xdata->quirks > 0)
 		hid_info(hdev, "controller quirks: 0x%08x\n", xdata->quirks);
-
-	return 0;
 }
 
 void xpadneo_quirks_remove(struct xpadneo_devdata *xdata)
