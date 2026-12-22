@@ -78,7 +78,6 @@ MODULE_DEVICE_TABLE(hid, core_devices);
 
 static int core_init_base_device(struct hid_device *hdev)
 {
-	int ret;
 	struct xpadneo_devdata *xdata = hid_get_drvdata(hdev);
 
 	if (!xdata->gamepad.idev) {
@@ -86,16 +85,7 @@ static int core_init_base_device(struct hid_device *hdev)
 		return -EINVAL;
 	}
 
-	ret = xpadneo_power_init(xdata);
-	if (ret)
-		goto err_free_name;
-
-	xpadneo_quirks_init(xdata);
-
-	return 0;
-
-err_free_name:
-	return ret;
+	return xpadneo_power_init(xdata);
 }
 
 static void core_release_device_id(struct xpadneo_devdata *xdata)

@@ -641,6 +641,9 @@ int xpadneo_events_input_configured(struct hid_device *hdev, struct hid_input *h
 		input_report_abs(gamepad, ABS_PROFILE, 0);
 	} while (0);
 
+	/* the setup of the features we announce depends on the quirks */
+	xpadneo_quirks_init(xdata);
+
 	return 0;
 }
 
