@@ -562,7 +562,7 @@ stop_processing:
 int xpadneo_events_input_configured(struct hid_device *hdev, struct hid_input *hi)
 {
 	struct xpadneo_devdata *xdata = hid_get_drvdata(hdev);
-	int deadzone = 3072, abs_min = 0, abs_max = 65535;
+	int deadzone = 3072, abs_min = 0, abs_max = 65535, ret;
 
 	switch (hi->application) {
 	case HID_GD_GAMEPAD:
@@ -643,6 +643,10 @@ int xpadneo_events_input_configured(struct hid_device *hdev, struct hid_input *h
 
 	/* the setup of the features we announce depends on the quirks */
 	xpadneo_quirks_init(xdata);
+
+	ret = xpadneo_rumble_init(xdata);
+	if (ret)
+		hid_err(hdev, "could not initialize rumble, continuing anyway\n");
 
 	return 0;
 }
