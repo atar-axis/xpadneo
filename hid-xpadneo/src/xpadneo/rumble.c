@@ -165,10 +165,6 @@ static int rumble_playback(struct input_dev *dev, int effect_id, int value)
 	struct xpadneo_devdata *xdata = hid_get_drvdata(hdev);
 	struct ff_effect *effect = &xdata->gamepad.idev->ff->effects[effect_id];
 
-	/* do not let FF clients run before rumble state is ready */
-	if (unlikely(!smp_load_acquire(&xdata->rumble.enabled)))
-		return 0;
-
 	if (unlikely(effect->type != FF_RUMBLE)) {
 		hid_info(hdev, "%s unexpected effect_id %d value %d\n", __func__, effect_id, value);
 		return 0;
@@ -216,6 +212,14 @@ static int rumble_playback(struct input_dev *dev, int effect_id, int value)
 	max_main = max(weak, strong);
 
 	scoped_guard(spinlock_irqsave, &xdata->rumble.lock) {
+		/*
+		 * Do not let FF clients run before rumble state is ready, or after removal started.
+		 * Checking under the lock ensures that the worker is not queued again after
+		 * xpadneo_rumble_remove() cancelled it.
+		 */
+		if (unlikely(!xpadneo_rumble_streaming_get(xdata)))
+			return 0;
+
 		/* calculate the physical magnitudes, scale from 16 bit to 0..100 */
 		xdata->rumble.data.magnitude_strong = calculate_magnitude(strong, fraction_MAIN);
 		xdata->rumble.data.magnitude_weak = calculate_magnitude(weak, fraction_MAIN);
@@ -533,9 +537,16 @@ void xpadneo_rumble_destroy_workqueue(void)
 
 void xpadneo_rumble_remove(struct xpadneo_devdata *xdata)
 {
-	/* disable rumble before removable to prevent queueing new data */
-	xpadneo_rumble_streaming_set(xdata, false);
-
+	/* the welcome rumble enables streaming when it finishes, so let it finish first */
 	cancel_work_sync(&xdata->rumble.init_worker);
+
+	/*
+	 * FF clients can still play effects until HID unregisters the gamepad in hid_hw_stop(),
+	 * so disable streaming under the lock, then rumble_playback() cannot queue the worker
+	 * again after it was cancelled.
+	 */
+	scoped_guard(spinlock_irqsave, &xdata->rumble.lock)
+		xpadneo_rumble_streaming_set(xdata, false);
+
 	cancel_work_sync(&xdata->rumble.worker);
 }
