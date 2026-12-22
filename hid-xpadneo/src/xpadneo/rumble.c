@@ -473,8 +473,12 @@ int xpadneo_rumble_init(struct xpadneo_devdata *xdata)
 	/* set capabilities */
 	input_set_capability(gamepad, EV_FF, FF_RUMBLE);
 	ret = input_ff_create(gamepad, FF_MAX_EFFECTS);
-	if (ret)
+	if (ret) {
+		/* ff-core expects a force feedback device if EV_FF is set */
+		__clear_bit(EV_FF, gamepad->evbit);
+		bitmap_zero(gamepad->ffbit, FF_CNT);
 		return ret;
+	}
 
 	/* initialize rumble callbacks */
 	gamepad->ff->upload = ff_upload_effect;
