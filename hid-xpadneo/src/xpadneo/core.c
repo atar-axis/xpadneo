@@ -258,6 +258,8 @@ static int core_probe(struct hid_device *hdev, const struct hid_device_id *id)
 		goto err_release_id;
 	}
 
+	xpadneo_mappings_detect(xdata);
+
 	ret = hid_hw_start(hdev, HID_CONNECT_DEFAULT);
 	if (ret) {
 		hid_err(hdev, "hw start failed\n");
