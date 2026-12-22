@@ -90,14 +90,9 @@ static int core_init_base_device(struct hid_device *hdev)
 	if (ret)
 		goto err_free_name;
 
-	ret = xpadneo_quirks_init(xdata);
-	if (ret)
-		goto err_uninit_power;
+	xpadneo_quirks_init(xdata);
 
 	return 0;
-
-err_uninit_power:
-	xpadneo_power_remove(xdata);
 
 err_free_name:
 	return ret;
