@@ -406,8 +406,12 @@ int xpadneo_rumble_init(struct xpadneo_devdata *xdata)
 	/* set capabilities */
 	input_set_capability(gamepad, EV_FF, FF_RUMBLE);
 	ret = input_ff_create_memless(gamepad, NULL, rumble_play);
-	if (ret)
+	if (ret) {
+		/* ff-core expects a force feedback device if EV_FF is set */
+		__clear_bit(EV_FF, gamepad->evbit);
+		bitmap_zero(gamepad->ffbit, FF_CNT);
 		return ret;
+	}
 
 	if (!xdata->capabilities.main_rumble && !xdata->capabilities.trigger_rumble)
 		hid_info(hdev, "no rumble motors announced\n");
