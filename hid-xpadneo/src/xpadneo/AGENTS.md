@@ -34,6 +34,15 @@ This subtree owns the xpadneo driver implementation.
   paths for known false-positive heuristics.
 - Preserve existing controller behavior unless the change is explicitly scoped
   as a behavior change.
+- The connect rumble test in `rumble_welcome()` and `rumble_test()` is a
+  diagnostic for missing rumble quirks. It gives every motor a magnitude and
+  selects the motor under test only by the enable mask, and it stops the
+  motors only by the pulse timing parameters. A controller that ignores the
+  mask or the timing keeps rumbling after connect, so a missing quirk shows
+  up immediately. Stop packets and zeroed magnitudes are sent only when
+  `XPADNEO_QUIRK_NO_PULSE` or `XPADNEO_QUIRK_NO_MOTOR_MASK` is set. Fix such
+  reports by detecting the controller and setting these quirks, not by
+  changing the test so that it stops every controller.
 - xpadneo is a HID driver and stays independent of the bus. Code that relies
   on the transport, like the HOGP protocol, Bluetooth firmware versions, or
   MAC addresses, must check the bus of the device first.
