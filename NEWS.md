@@ -1,5 +1,120 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 
+# Changes since v0.10.5 up to v0.10.6
+
+This is the final maintenance release for the v0.10 series. It picks up bug and compatibility fixes, new hardware
+support, and documentation updates from the development branch before v0.11.
+
+xpadneo builds again on kernels older than 6.5. The rumble code has used `scoped_guard()` since v0.10.2, which only
+exists since kernel 6.5; xpadneo now provides its own replacement. The README states kernel 5.18 as the minimum.
+
+Several races around force feedback are fixed. The force feedback device is now set up before HID registers the
+gamepad, so a client like SDL which opens the gamepad right away sees rumble support, and early force feedback requests
+no longer dereference a missing device. The same applies if setting up force feedback fails. Rumble work is no longer
+queued while the controller is being removed.
+
+Controllers with paddles now identify as an Xbox Elite Series 2 controller in USB mode (045E:0B00) instead of an Xbox
+360 controller, so Steam Input offers the paddles. Steam may see the controller as a new device and ask for a layout
+again. The paddles are also detected again when the HID-BPF program of the kernel splits them into single buttons, as
+done by `udev-hid-bpf` on Fedora.
+
+The Xbox button is debounced. Its contact chatters, and a single press could send up to three clicks, which made menus
+like Steam Big Picture flicker. In shift mode, buttons combined with the Xbox button now act only once per press, so
+toggling the mouse mode or switching profiles no longer repeats while the buttons are held. An invalid value in the
+`quirks` parameter is now ignored with a warning instead of failing the probe.
+
+The XBOX Nano Controller is supported via Bluetooth LE and USB. It has no rumble motors, so xpadneo announces none and
+skips the welcome rumble, while games still find a force feedback device. Controllers on buses other than Bluetooth no
+longer get Bluetooth-only treatment like the firmware upgrade hint or MAC address heuristics.
+
+Installing from a source checkout gained a `make dkms-install` target, which also builds and installs the module, so
+DKMS can sign it on Secure Boot systems. The bug report template now shows rejected unsigned modules. The branch also
+picks up the kernel patch generator from the development branch, which creates a patch to build xpadneo in-tree. It is
+included early to collect feedback before v0.11.
+
+The documentation adds Bluetooth adapters and firmware fixes (Pandora 88M80, Edimax BT-8500, AMD RZ608), pairing fixes
+for controllers that keep blinking, the firmware needed by the GameSir Nova 2 Lite, why Bluetooth LE controllers show
+no battery in xpadneo, why the controller cannot be turned off by software, and a pointer to xmorpheo for curves,
+deadzones, and remapping.
+
+A big thank you to everyone in the community for your bug reports, logs, and testing.
+
+Special thanks go to @reeseroyster for adding support for the XBOX Nano Controller, @GloriousEggroll for the kernel
+patch generator, @jawche for tracking down and testing the paddles split by HID-BPF, @Epicness7131 for reporting the
+missing paddles in Steam, @ionenwks for the battery report of Bluetooth LE controllers, and @YoshiWalsh, @bullit666git,
+@lukakama, and @axioncs for the adapter, pairing, and firmware findings that went into the documentation.
+
+
+## Headlines:
+
+- xpadneo, compat: Provide guard() and scoped_guard() before kernel 6.5
+- xpadneo, core: Pretend to be an Elite Series 2 controller if it has paddles
+- xpadneo, device: Add support for the XBOX Nano Controller
+- xpadneo, events: Debounce the Xbox button
+- xpadneo, events: Let buttons act once per press in shift mode
+- xpadneo, installer: Add a dkms-install target to the Makefile
+- xpadneo, mappings: Accept paddles split by HID-BPF
+- xpadneo, misc: Add a kernel patch generator
+- xpadneo, quirks: Ignore invalid quirks values like other invalid arguments
+- xpadneo, rumble: Do not queue rumble work while the controller is removed
+- xpadneo, rumble: Set up force feedback before the gamepad is registered
+- xpadneo, rumble: Support controllers without rumble motors
+
+```
+Kai Krakow (45):
+      xpadneo, installer: Add a dkms-install target to the Makefile
+      xpadneo, docs: Document the dkms-install target
+      xpadneo, docs: Add the XBE2 Bluetooth LE descriptor
+      xpadneo, mappings: Accept paddles split by HID-BPF
+      xpadneo, device: Split the XBE2 paddles in the report descriptor
+      xpadneo, debug: Add more known firmware checksums
+      xpadneo, docs: Add the AIC8800D80 based Pandora 88M80 adapter
+      xpadneo, docs: Add the Edimax BT-8500 and the RTL8761BU firmware fix
+      xpadneo, docs: Add the AMD RZ608 (MediaTek MT7921K) Bluetooth module
+      xpadneo, docs: Document pairing fixes for controllers that keep blinking
+      xpadneo, docs: Explain the firmware needed by the GameSir Nova 2 Lite
+      xpadneo, docs: Check descriptor fixup offsets before claiming no quirk
+      xpadneo, debug: Log the original device version with the descriptor
+      xpadneo, power: Only log battery removal for a registered battery
+      xpadneo, events: Describe the Linux button layouts as tables
+      xpadneo, events: Debounce the Xbox button
+      xpadneo, docs: Note that descriptor dumps include HID-BPF fixups
+      docs: Require AI-assisted text in the author's own voice
+      docs: Point to xmorpheo for curves, deadzones, and remapping
+      xpadneo, debug: Tell input and output reports apart in the HID debug log
+      xpadneo, rumble: Send the welcome rumble from a heap buffer
+      xpadneo, rumble: Track trigger rumble support as a capability
+      xpadneo, rumble: Support controllers without rumble motors
+      xpadneo, docs: Explain the missing battery of Bluetooth LE controllers
+      xpadneo, core: Only read the Bluetooth protocol from Bluetooth firmware
+      xpadneo, quirks: Only take the unique ID of Bluetooth devices as MAC
+      xpadneo, docs: Keep descriptor patches narrow and behavior free of PIDs
+      docs: Ask for documentation in the same commit and for subject prefixes
+      xpadneo, mouse: Use the mouse device of the controller if it has one
+      xpadneo, docs: Do not suggest unloading xpadneo as a work-around
+      xpadneo, compat: Provide guard() and scoped_guard() before kernel 6.5
+      xpadneo, events: Let buttons act once per press in shift mode
+      xpadneo, docs: Correct the button list of the mouse mode
+      xpadneo, docs: Explain why the controller cannot be turned off
+      xpadneo, meta: Let the bug report log show rejected modules
+      xpadneo, docs: Add a rumble lag report to the Bluetooth adapter list
+      xpadneo, docs: Explain why the connect rumble test does not stop every controller
+      xpadneo, quirks: Ignore invalid quirks values like other invalid arguments
+      xpadneo, quirks: Resolve the quirks before the gamepad is registered
+      xpadneo, rumble: Set up force feedback before the gamepad is registered
+      xpadneo, rumble: Do not announce force feedback without a device for it
+      xpadneo, rumble: Do not queue rumble work while the controller is removed
+      xpadneo, misc: Add a kernel patch generator
+      xpadneo, mappings: Detect the paddles before the input devices are connected
+      xpadneo, core: Pretend to be an Elite Series 2 controller if it has paddles
+
+Reese Royster (3):
+      xpadneo, device: Fix up trigger axes with a shared Simulation page
+      xpadneo, mouse: Let hid-input map the mouse application's buttons
+      xpadneo, device: Add support for the XBOX Nano Controller
+```
+
+
 # Changes since v0.10.4 up to v0.10.5
 
 This maintenance release for the v0.10 series picks up bug and compatibility fixes from the development branch, together
